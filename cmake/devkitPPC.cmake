@@ -1,0 +1,43 @@
+# CMake toolchain file for Nintendo Wii homebrew (devkitPro / devkitPPC + libogc).
+#
+#   export DEVKITPRO=/opt/devkitpro   (devkitPro pacman: wii-dev)
+#   cmake -S . -B build-wii -DCMAKE_TOOLCHAIN_FILE=cmake/WiiToolchain.cmake -DWIISTERO_BUILD_TESTS=OFF \
+#         -DWIISTERO_BUILD_TOOLS=OFF
+#
+# From a game project that consumes Wiistero via FetchContent, pass the same toolchain file for the whole
+# project; this file does not need to be edited.
+
+if(NOT DEFINED ENV{DEVKITPRO})
+    message(FATAL_ERROR "DEVKITPRO is not set. Install devkitPro (wii-dev) and export DEVKITPRO.")
+endif()
+set(DEVKITPRO $ENV{DEVKITPRO})
+set(DEVKITPPC ${DEVKITPRO}/devkitPPC)
+if(NOT EXISTS ${DEVKITPPC}/bin/powerpc-eabi-gcc${CMAKE_EXECUTABLE_SUFFIX})
+    message(FATAL_ERROR "powerpc-eabi-gcc not found in ${DEVKITPPC}/bin")
+endif()
+
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR powerpc)
+set(WII TRUE)
+
+set(CMAKE_C_COMPILER   ${DEVKITPPC}/bin/powerpc-eabi-gcc${CMAKE_EXECUTABLE_SUFFIX})
+set(CMAKE_CXX_COMPILER ${DEVKITPPC}/bin/powerpc-eabi-g++${CMAKE_EXECUTABLE_SUFFIX})
+set(CMAKE_AR           ${DEVKITPPC}/bin/powerpc-eabi-gcc-ar${CMAKE_EXECUTABLE_SUFFIX} CACHE FILEPATH "")
+set(CMAKE_RANLIB       ${DEVKITPPC}/bin/powerpc-eabi-gcc-ranlib${CMAKE_EXECUTABLE_SUFFIX} CACHE FILEPATH "")
+
+set(WII_ARCH_FLAGS "-DGEKKO -mrvl -mcpu=750 -meabi -mhard-float")
+set(CMAKE_C_FLAGS_INIT   "${WII_ARCH_FLAGS} -ffunction-sections -fdata-sections")
+set(CMAKE_CXX_FLAGS_INIT "${WII_ARCH_FLAGS} -ffunction-sections -fdata-sections")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-mrvl -mcpu=750 -meabi -mhard-float -Wl,--gc-sections")
+
+set(CMAKE_FIND_ROOT_PATH ${DEVKITPPC} ${DEVKITPRO}/libogc ${DEVKITPRO}/portlibs/ppc ${DEVKITPRO}/portlibs/wii)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+include_directories(SYSTEM ${DEVKITPRO}/libogc/include ${DEVKITPRO}/portlibs/ppc/include)
+link_directories(${DEVKITPRO}/libogc/lib/wii ${DEVKITPRO}/portlibs/ppc/lib)
+
+# libogc networking needs the IOS stack plus pthreads from newlib/libogc.
+set(WIISTERO_WII_LIBRARIES ogc m CACHE STRING "Wii system libraries")

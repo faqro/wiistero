@@ -1,0 +1,2 @@
+add_executable(wiistero_interop_peer peer.cpp)
+target_link_libraries(wiistero_interop_peer PRIVATE wiistero)

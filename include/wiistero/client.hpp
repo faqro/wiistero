@@ -1,0 +1,70 @@
+#pragma once
+
+#include <memory>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "wiistero/config.hpp"
+#include "wiistero/identity.hpp"
+#include "wiistero/room.hpp"
+
+namespace wiistero {
+
+namespace detail {
+class Engine;
+}
+
+/// Owns the networking worker, identity and configuration shared by rooms.
+class Client {
+public:
+    explicit Client(WiisteroConfig config);
+    ~Client();
+    Client(const Client&) = delete;
+    Client& operator=(const Client&) = delete;
+
+    /// Initializes networking and cryptography and starts the worker. Never blocks on the network.
+    bool initialize();
+    bool isInitialized() const;
+    const WiisteroConfig& config() const { return config_; }
+
+    /// Convenience: create a Room and join it.
+    std::shared_ptr<Room> joinRoom(const std::string& roomId);
+
+    /// Runtime signaling failover (nostr <-> mqtt): leaves `room`, then rejoins the same roomId with
+    /// `strategy` and returns the new Room. Register actions and handlers again on the result.
+    std::shared_ptr<Room> reconnectWithStrategy(const std::shared_ptr<Room>& room, SignalingStrategy strategy);
+
+    /// Dispatches callbacks for every room created by this client.
+    void update();
+
+    /// Leaves all rooms and stops the worker.
+    void shutdown();
+
+    /// Strategy used by rooms joined from now on.
+    void setStrategy(SignalingStrategy strategy) { config_.strategy = strategy; }
+
+    /// Last initialization error message (empty if none).
+    const std::string& lastError() const { return lastError_; }
+
+    /// The user ID shared by every room of this client (valid after initialize()).
+    std::string userId() const { return user_ ? user_->userId() : std::string(); }
+    /// Exports the user identity in Trystero's "trystero_uk_..." format (empty if unavailable).
+    std::string exportIdentity() const { return user_ ? user_->exportKey() : std::string(); }
+
+private:
+    friend class Room;
+    WiisteroConfig config_;
+    std::shared_ptr<detail::Engine> engine_;
+    std::shared_ptr<UserIdentity> user_;
+    std::mutex roomsMutex_;
+    std::vector<Room*> rooms_;
+    std::set<std::string> joinedKeys_;
+    std::string lastError_;
+    bool initialized_ = false;
+};
+
+using WiisteroClient = Client;
+
+} // namespace wiistero

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Wiistero ↔ Trystero 0.27.0 browser demo</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; max-width: 640px; margin: 2rem auto; }
+    input, select, button { font: inherit; padding: .3rem .5rem; }
+    #log { border: 1px solid #ccc; height: 280px; overflow: auto; padding: .5rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Wiistero ↔ Trystero demo</h1>
+  <p>Join the same <b>app ID</b>, <b>room</b> and <b>strategy</b> as the Wii/desktop build
+     (<code>basic_room --app wiistero-wii-demo --room demo</code>). The unmodified Trystero 0.27.0 library is loaded from a CDN.</p>
+  <p>
+    <input id="app" value="wiistero-wii-demo" size="22"> <input id="room" value="demo" size="10">
+    <select id="strategy"><option>nostr</option><option>mqtt</option></select>
+    <button id="join">Join</button>
+  </p>
+  <p><input id="msg" size="40" placeholder="message to everyone" disabled> <button id="send" disabled>Send</button></p>
+  <div id="log"></div>
+  <script type="module">
+    const log = t => { const d = document.getElementById('log'); d.textContent += t + '\n'; d.scrollTop = d.scrollHeight }
+    let room, chat
+    document.getElementById('join').onclick = async () => {
+      const strategy = document.getElementById('strategy').value
+      const { joinRoom } = strategy === 'nostr'
+        ? await import('https://esm.sh/trystero@0.27.0')
+        : await import('https://esm.sh/@trystero-p2p/mqtt@0.27.0')
+      room = joinRoom({
+        appId: document.getElementById('app').value,
+        // Same ICE defaults as Wiistero; add a TURN server here for restrictive NATs.
+        trickleIce: false
+      }, document.getElementById('room').value)
+      const self = await room.getSelf()
+      log(`joined as ${self.peerId} (user ${self.userId})`)
+      room.onPeerJoin(p => log(`+ ${p.peerId} joined`))
+      room.onPeerLeave(p => log(`- ${p.peerId} left`))
+      room.onError(e => log(`! ${e.code}: ${e.message}`))
+      chat = room.makeAction('chat')
+      chat.onMessage((d, ctx) => log(`[${ctx.peerId.slice(0, 6)}] ${d}`))
+      document.getElementById('msg').disabled = document.getElementById('send').disabled = false
+    }
+    document.getElementById('send').onclick = () => {
+      const m = document.getElementById('msg'); chat.send(m.value); log(`[me] ${m.value}`); m.value = ''
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+# Wiistero
+
+**A native C++ networking library for Nintendo Wii that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
+
+A Phaser game using the unmodified `trystero` (Nostr) or `@trystero-p2p/mqtt` npm package and a game built with Wiistero.
+
+```cpp
+#include <wiistero/wiistero.hpp>
+using namespace wiistero;
+
+WiisteroConfig config;
+config.appId = "my-game";
+config.strategy = SignalingStrategy::Nostr;
+config.trickleIce = false;                      // optional, like Trystero's trickleIce
+
+Client client(config);
+client.initialize();                            // never blocks on the network
+auto room = client.joinRoom("gd-AB12");
+
+room->onPeerJoin([](const PeerEvent& e) { /* authenticated peer */ });
+Action pstate = room->makeAction("pstate");
+pstate.onMessage([](const Payload& data, const PeerContext& ctx) { /* ctx.peerId is verified */ });
+
+while (running) {
+    client.update();                            // all callbacks run here, on your thread
+    Json state = Json::object(); state.set("x", 1.5);
+    pstate.send(state);                         // broadcast; pstate.sendTo(peerId, ...) to target
+    /* game logic, rendering */
+}
+room->leave();
+```
+
+## Status
+
+| | |
+| --- | --- |
+| Protocol compatibility with Trystero 0.27.0 (Nostr + MQTT, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on desktop (Windows/MinGW and Linux/GCC 11) |
+| Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
+| Nintendo Wii (devkitPPC / libogc) | platform layer + toolchain written, **not compiled or run on a console**; the WebRTC engine port is **not done** → see [docs/wii.md](docs/wii.md) |
+
+The release-blocking test from the design plan (*unmodified Phaser + Trystero ↔ real Wii hardware*) has **not** been run.
+Please read [docs/wii.md](docs/wii.md) before depending on the Wii target.
+
+## Importing the library (from GitHub)
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(wiistero
+    GIT_REPOSITORY https://github.com/<owner>/wiistero.git
+    GIT_TAG        v0.27.0)                 # or a commit hash
+FetchContent_MakeAvailable(wiistero)       # downloads mbedTLS and libdatachannel as well
+
+add_executable(mygame main.cpp)
+target_link_libraries(mygame PRIVATE wiistero::wiistero)
+```
+
+Requirements: CMake ≥ 3.21, a C++17 compiler (GCC/Clang/MSVC, or devkitPPC for the Wii: pass
+`-DCMAKE_TOOLCHAIN_FILE=<wiistero>/cmake/WiiToolchain.cmake`). Options: `WIISTERO_FETCH_DEPS=OFF` to provide your own
+mbedTLS/libdatachannel targets, `WIISTERO_BUILD_WEBRTC=OFF` for a signaling-only build. `tests/consumer/` is a working example.
+
+## What you get
+
+* **Room API**: `Client` / `Room` / `Action` / `RequestAction`, `getSelf/getPeers/getUsers/ping/leave`, events
+  `onPeerJoin/Leave`, `onUserJoin/Leave`, `onError`, `onConnectionState`, `onRelayState`.
+* **Actions**: text, JSON and binary payloads, broadcast and targeted sends, metadata, progress, receive gates,
+  cancellation, chunked transfers up to the configured limit, request/response.
+* **Signaling**: Nostr (30 default relays, same per-app selection as Trystero) and MQTT-over-WebSocket (4 default brokers), `ws://` and `wss://` with
+  certificate verification, automatic reconnect with back-off.
+* **Security**: AES-256-GCM signaling encryption, optional PBKDF2 room passwords, ECDSA P-256 endpoint and user
+  identities, DTLS-bound dual-signature handshake – a peer is invisible until verified. User identities import/export in
+  Trystero's `trystero_uk_…` format and persist via `identityPath`.
+* **ICE**: Google ×3 + Cloudflare STUN by default; add STUN/TURN, replace the list, relay-only policy, gathering timeout.
+* **Patterns** (`wiistero/patterns/patterns.hpp`): relay fallback, heartbeat/stale detection, deterministic host election,
+  Nostr⇄MQTT failover – the application patterns [Glimmerdeep](docs/glimmerdeep.md) builds on Trystero.
+* **Threading**: networking runs on a worker thread; user callbacks run only inside `update()`. Bounded queues, backpressure,
+  explicit resource limits (`ResourceLimits`).
+
+### Configuration at a glance
+
+```cpp
+config.ice.useDefaultServers = true;                      // Google + Cloudflare STUN
+IceServer turn; turn.urls = {"turn:turn.example.com:3478", "turns:turn.example.com:5349"};
+turn.username = "short-lived-user"; turn.credential = "short-lived-secret";   // never hard-code these
+config.ice.additionalServers.push_back(turn);             // Trystero's turnConfig
+config.ice.relayOnly = false;
+config.relay.urls = {"wss://relay.example/"};             // override defaults (relayConfig.urls)
+config.password = "room secret";                          // optional, interoperates with Trystero's `password`
+config.identityPath = "sd:/mygame/identity.key";          // persistent userId
+config.limits.maxPeers = 4;                               // see ResourceLimits
+config.tls.caBundlePem = /* contents of cacert.pem on the Wii */;
+```
+
+## Documentation
+
+* [Protocol audit and wire formats](docs/protocol/overview.md) – every byte, with the Trystero source it comes from
+* [Compatibility: what is and is not supported](docs/protocol/compatibility.md)
+* [Glimmerdeep feature map](docs/glimmerdeep.md)
+* [Nintendo Wii port status and checklist](docs/wii.md)
+* [Testing](docs/testing.md)
+* [Examples](examples/): console chat, a game-style demo, a Wii example, a browser page using Trystero 0.27.0
+
+## Repository layout
+
+```
+include/wiistero/   public headers        src/core       room logic, peer sessions, public API
+src/protocol        topics, crypto glue, identity, handshake, v3 action frames
+src/signaling       WebSocket+TLS, Nostr, MQTT          src/webrtc   libdatachannel backend + Trystero peer semantics
+src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)       src/platform  desktop / Wii
+tests/              unit, golden fixtures, interop + robustness against real Trystero
+```
+
+## Licenses
+
+Wiistero: MIT ([LICENSE](LICENSE)). Trystero is MIT (© Dan Motzenbecker); Wiistero is an independent implementation of its
+wire protocol and contains no Trystero source code. Dependencies fetched at build time: mbedTLS (Apache-2.0),
+libdatachannel (MPL-2.0) with libjuice (MPL-2.0), usrsctp (BSD) and plog (MIT).

@@ -1,0 +1,15 @@
+if(WII)
+    # Wii executables: link against libogc and convert the ELF to a .dol with devkitPro's elf2dol.
+    add_executable(wii_basic basic-room/wii_main.cpp)
+    target_link_libraries(wii_basic PRIVATE wiistero fat wiiuse bte ogc m)
+    find_program(WIISTERO_ELF2DOL elf2dol HINTS $ENV{DEVKITPRO}/tools/bin)
+    if(WIISTERO_ELF2DOL)
+        add_custom_command(TARGET wii_basic POST_BUILD
+            COMMAND ${WIISTERO_ELF2DOL} $<TARGET_FILE:wii_basic> ${CMAKE_CURRENT_BINARY_DIR}/boot.dol)
+    endif()
+else()
+    add_executable(basic_room basic-room/main.cpp)
+    target_link_libraries(basic_room PRIVATE wiistero)
+    add_executable(game_multiplayer game-multiplayer/main.cpp)
+    target_link_libraries(game_multiplayer PRIVATE wiistero)
+endif()

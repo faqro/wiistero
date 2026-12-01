@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release -j
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Interop + robustness against Trystero 0.27.0
+        working-directory: tests/interop
+        run: |
+          npm install
+          node run-interop.mjs --both-directions --max-seconds 900
+          node run-robustness.mjs --max-seconds 900
+        env:
+          WIISTERO_PEER: ${{ github.workspace }}/build/tests/interop/${{ matrix.os == 'windows-latest' && 'Release/wiistero_interop_peer.exe' || 'wiistero_interop_peer' }}
+
+  wii:
+    # Compiles the library for the Wii. Allowed to fail until the WebRTC engine port is finished (docs/wii.md).
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cmake -S . -B build-wii -DCMAKE_TOOLCHAIN_FILE=cmake/WiiToolchain.cmake \
+                -DWIISTERO_BUILD_TESTS=OFF -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF
+          cmake --build build-wii -j

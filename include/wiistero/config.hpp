@@ -1,0 +1,111 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace wiistero {
+
+enum class SignalingStrategy {
+    Nostr, ///< Trystero's default strategy (package "trystero" / "@trystero-p2p/nostr")
+    MQTT   ///< "@trystero-p2p/mqtt"
+};
+
+struct RelayConfig {
+    /// Overrides the default relay/broker list. Entries are ws:// or wss:// URLs.
+    std::vector<std::string> urls;
+    /// How many of the default relays to use (0 = strategy default: 5 for Nostr, 4 for MQTT).
+    /// Ignored when `urls` is set, exactly like Trystero's relayConfig.redundancy.
+    uint32_t redundancy = 0;
+    bool automaticReconnect = true;
+    bool warnOnRelayFailure = true;
+};
+
+struct IceServer {
+    std::vector<std::string> urls; ///< stun:, stuns:, turn: or turns: URLs
+    std::string username;
+    std::string credential;
+};
+
+struct IceConfig {
+    /// Google x3 + Cloudflare STUN (Trystero 0.27.0 defaults).
+    bool useDefaultServers = true;
+    /// Extra STUN/TURN servers. Equivalent to Trystero's turnConfig (appended after the defaults).
+    std::vector<IceServer> additionalServers;
+    /// RTCConfiguration.iceTransportPolicy = "relay".
+    bool relayOnly = false;
+    uint32_t gatheringTimeoutMs = 15000;
+    /// Accepted for configuration parity with browsers (rtcConfig.iceCandidatePoolSize). No effect.
+    uint32_t candidatePoolSize = 0;
+};
+
+struct TlsConfig {
+    bool verifyPeer = true;
+    /// PEM bundle of trusted CAs. If empty, the platform trust store is used where available
+    /// (Windows root store, /etc/ssl on Linux). The Wii has no trust store: supply a bundle
+    /// (for example Mozilla's cacert.pem) or set verifyPeer=false.
+    std::string caBundlePem;
+};
+
+/// Resource limits (Wiistero limits, not Trystero protocol constants; tune per game).
+struct ResourceLimits {
+    /// Most simultaneous remote peers (connected or still handshaking). Further connections are dropped.
+    uint32_t maxPeers = 8;
+    /// Action deliveries queued for update() before further messages are dropped (events are never dropped).
+    uint32_t maxQueuedMessages = 256;
+    /// Largest single action payload sent or accepted. Trystero's own default is 256 MiB: far too large for a Wii.
+    uint32_t maxMessageBytes = 1024 * 1024;
+    /// Half-open WebRTC negotiations tolerated at once (Trystero uses 64).
+    uint32_t maxPendingConnections = 64;
+    /// Per-peer data channel send buffer high-water mark; senders pause above it (backpressure).
+    uint32_t maxBufferedBytesPerPeer = 512 * 1024;
+    /// Total bytes reserved for in-flight chunked receives across all peers.
+    uint64_t maxReceiveBytes = 4ull * 1024 * 1024;
+};
+
+struct IdentityStorage {
+    /// Persistent-identity hooks. If both are unset and `identityPath` is empty the identity is ephemeral.
+    std::function<bool(std::string& userKey)> load;
+    std::function<bool(const std::string& userKey)> save;
+};
+
+struct WiisteroConfig {
+    std::string appId;
+    std::string password; ///< Optional room password (PBKDF2-SHA256, 600000 iterations).
+
+    SignalingStrategy strategy = SignalingStrategy::Nostr;
+
+    RelayConfig relay;
+    IceConfig ice;
+    TlsConfig tls;
+    ResourceLimits limits;
+
+    /// Trystero's trickleIce option. Glimmerdeep uses false.
+    bool trickleIce = true;
+
+    /// Reuse one userId across sessions. Needs `identityPath` or `identityStorage`.
+    bool persistentIdentity = true;
+    std::string identityPath;
+    IdentityStorage identityStorage;
+    /// Import a specific user identity ("trystero_uk_..." key exported by Trystero's exportUserIdentity).
+    std::string identityKey;
+
+    /// Optional cap on distinct users in the room (Trystero's maxUsers). 0 = unlimited.
+    uint32_t maxUsers = 0;
+
+    /// Passive rooms listen for announcements but never announce themselves (Trystero's `passive`).
+    bool passive = false;
+
+    /// Run networking on a dedicated worker thread (default). Callbacks still only run from update().
+    bool useWorkerThread = true;
+};
+
+/// Default relay lists copied from the pinned Trystero 0.27.0 packages.
+const std::vector<std::string>& defaultNostrRelays();
+const std::vector<std::string>& defaultMqttBrokers();
+/// Default ICE servers: stun.l.google.com, stun1, stun2 (19302) and stun.cloudflare.com:3478.
+std::vector<IceServer> defaultIceServers();
+
+} // namespace wiistero

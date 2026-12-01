@@ -1,0 +1,37 @@
+# Compatibility
+
+## Verified (automated, against the unmodified Trystero 0.27.0 packages)
+
+| Area | How it is verified |
+| --- | --- |
+| Topics, signal encryption, passwords, identity, relay selection, Nostr BIP-340 | golden fixtures (`tests/unit/test_fixtures.cpp`) |
+| Action frames: byte-identical encoding, decoding, chunked transfers | golden fixtures |
+| Discovery, WebRTC, authenticated handshake, actions, request/response, ping, leave | `tests/interop/run-interop.mjs` |
+| Both offer directions, trickle and non-trickle ICE, password rooms | same, `--both-directions` |
+| Nostr **and** MQTT over local relays, and over the real public relays/brokers with TLS verification | same, `--public` |
+| Wrong password, malformed signaling, relay restart/rejoin, room-full both ways, TLS trust/untrusted, ordered floods, abrupt disconnect | `tests/interop/run-robustness.mjs` |
+
+The Trystero side runs on Google's libwebrtc (`@roamhq/wrtc`, the engine inside Chromium), the Wiistero side on
+libdatachannel + mbedTLS.
+
+## Supported Trystero features
+
+`joinRoom` (`appId`, `password`, `trickleIce`, `rtcConfig.iceServers`/`turnConfig` equivalents, `relayConfig.urls` /
+`redundancy`, `maxUsers`, `passive`, user identity import/export), Nostr and MQTT strategies, `getSelf`, `getPeers`,
+`getUsers`, `ping`, `leave`, `onPeerJoin/Leave`, `onUserJoin/Leave`, `onError` (codes `relay-failed`,
+`peer-connect-failed`, `decrypt-failed`, `handshake-failed`, `room-full`, `peer-error`), `makeAction` with text /
+JSON / binary, broadcast and targeted `send`, `onMessage(data, {peerId, userId, metadata})`, metadata, progress,
+`onReceive` gates, cancellation, request/response (`kind:"request"`).
+
+## Not implemented (separate milestones)
+
+* media streams (`addStream`, tracks), `makeState` / `makeUserState`, `roles()` and moderation, `scale()` overlay
+  routing, Firebase/Torrent/Supabase/IPFS strategies, self-certifying room IDs.
+* Peers that use `scale()` or `makeState` are untested: Wiistero ignores their `@_state` frames and does not take
+  part in overlay routing, so only direct (full-mesh) connections are supported.
+* Reconnecting an existing WebRTC connection (ICE restart) is not performed; a failed peer is re-established through
+  a fresh announcement/offer cycle, exactly like Trystero.
+
+## Strategy matching
+
+Nostr rooms and MQTT rooms never see each other. Both sides need the same `appId`, room ID, strategy and password.
