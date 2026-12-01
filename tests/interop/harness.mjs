@@ -40,7 +40,7 @@ export const spawnPeer = (opts) => {
   if (opts.caFile) argv.push('--ca-file', opts.caFile)
   if (opts.verifyTls === false) argv.push('--verify-tls', '0')
   if (debug) argv.push('--debug', '1')
-  const child = spawn(peerExe, argv, { stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(peerExe, argv, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(opts.env ?? {}) } })
   const lines = []
   let buf = ''
   child.stdout.on('data', d => {

@@ -345,6 +345,7 @@ void Room::update() {
         std::lock_guard<std::mutex> l(shared_->mutex);
         batch.swap(shared_->events);
         shared_->queuedMessages = 0;
+        shared_->overflowReported = false;
     }
     for (auto& e : batch) e.fn();
 }

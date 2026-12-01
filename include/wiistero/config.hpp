@@ -53,8 +53,9 @@ struct TlsConfig {
 struct ResourceLimits {
     /// Most simultaneous remote peers (connected or still handshaking). Further connections are dropped.
     uint32_t maxPeers = 8;
-    /// Action deliveries queued for update() before further messages are dropped (events are never dropped).
-    uint32_t maxQueuedMessages = 256;
+    /// Action deliveries buffered between update() calls. Messages beyond this are dropped and an
+    /// "message-queue-full" error is reported. Size it for (message rate x time between update() calls).
+    uint32_t maxQueuedMessages = 4096;
     /// Largest single action payload sent or accepted. Trystero's own default is 256 MiB: far too large for a Wii.
     uint32_t maxMessageBytes = 1024 * 1024;
     /// Half-open WebRTC negotiations tolerated at once (Trystero uses 64).

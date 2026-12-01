@@ -32,7 +32,9 @@ jobs:
           WIISTERO_PEER: ${{ github.workspace }}/build/tests/interop/${{ matrix.os == 'windows-latest' && 'Release/wiistero_interop_peer.exe' || 'wiistero_interop_peer' }}
 
   wii:
-    # Compiles the library for the Wii. Allowed to fail until the WebRTC engine port is finished (docs/wii.md).
+    # Compiles the portable core (protocol, crypto, signaling, room logic, Wii platform layer) for the Wii.
+    # The WebRTC engine (libdatachannel -> libjuice/usrsctp) has not been ported to libogc yet, so it is
+    # excluded here (docs/wii.md). Not yet verified to pass; allowed to fail without failing the run.
     runs-on: ubuntu-latest
     continue-on-error: true
     container: devkitpro/devkitppc:latest
@@ -40,5 +42,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           cmake -S . -B build-wii -DCMAKE_TOOLCHAIN_FILE=cmake/WiiToolchain.cmake \
-                -DWIISTERO_BUILD_TESTS=OFF -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF
+                -DWIISTERO_BUILD_WEBRTC=OFF -DWIISTERO_BUILD_TESTS=OFF \
+                -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF
           cmake --build build-wii -j

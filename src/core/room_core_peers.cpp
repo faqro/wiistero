@@ -530,6 +530,15 @@ void RoomCore::ping(const std::string& peerId, uint32_t timeoutMs, std::function
 
 // ----------------------------------------------------------- public action plumbing
 
+void RoomCore::reportQueueOverflow() {
+    // Messages are dropped when update() is not called often enough; never silently. One error per
+    // overflow episode (the flag is cleared when the game thread drains the queue).
+    if (shared_->overflowReported.exchange(true)) return;
+    emitError("message-queue-full",
+              "incoming action messages were dropped: update() is not draining fast enough "
+              "(raise limits.maxQueuedMessages or call update() more often)");
+}
+
 void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
     protocol::WireRegistration* reg = wire_->find(core->name);
     if (!reg) return;
@@ -542,7 +551,7 @@ void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
             ctx.peerId = peerId;
             ctx.userId = self->userIdOf(peerId);
             ctx.metadata = std::move(meta);
-            core->shared->pushMessage([core, p = std::move(p), ctx = std::move(ctx)]() mutable {
+            bool queued = core->shared->pushMessage([core, p = std::move(p), ctx = std::move(ctx)]() mutable {
                 std::vector<Action::MessageHandler> hs;
                 std::vector<Action::RawHandler> raws;
                 {
@@ -556,6 +565,7 @@ void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
                     for (auto& h : raws) h(ctx.peerId, b.data(), b.size());
                 }
             });
+            if (!queued) self->reportQueueOverflow();
         };
     } else {
         reg->receiver = nullptr;

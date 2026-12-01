@@ -95,6 +95,7 @@ struct RoomShared : std::enable_shared_from_this<RoomShared> {
     size_t queuedMessages = 0;
     size_t maxQueuedMessages = 256;
     size_t droppedMessages = 0;
+    std::atomic<bool> overflowReported{false};
 
     HandlerList<PeerEvent> peerJoin, peerLeave;
     HandlerList<UserEvent> userJoin, userLeave;
@@ -352,6 +353,7 @@ private:
     };
     void finishWaiter(const std::string& id, RequestResult result);
     void installRegistration(const std::shared_ptr<ActionCore>& core);
+    void reportQueueOverflow();
 
     Engine& engine_;
     WiisteroConfig cfg_;

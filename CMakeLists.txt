@@ -52,8 +52,13 @@ if(WIISTERO_BUILD_WEBRTC)
     target_link_libraries(wiistero PUBLIC datachannel-static)
 endif()
 
-find_package(Threads REQUIRED)
-target_link_libraries(wiistero PUBLIC Threads::Threads)
+if(WII)
+    # newlib/libogc provide pthreads in libc.
+    set(CMAKE_THREAD_LIBS_INIT "")
+else()
+    find_package(Threads REQUIRED)
+    target_link_libraries(wiistero PUBLIC Threads::Threads)
+endif()
 
 if(WIN32)
     target_link_libraries(wiistero PUBLIC ws2_32 crypt32 bcrypt)

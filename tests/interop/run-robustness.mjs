@@ -175,10 +175,10 @@ await scenario('room full: Trystero maxUsers=1 rejects Wii peer', async check =>
   } finally { await js.room.leave(); wii.kill(); relay.close() }
 })
 
-await scenario('ordered delivery of 500 small messages + repeated bulk transfers', async check => {
+await scenario('ordered delivery of 500 small messages (slow 50 ms game loop) + repeated bulk transfers', async check => {
   const relay = await startNostrRelay()
   const appId = randomId('rb-'), roomId = randomId('r-')
-  const wii = spawnPeer({ appId, roomId, strategy: 'nostr', relay: relay.url, timeout: 90 })
+  const wii = spawnPeer({ appId, roomId, strategy: 'nostr', relay: relay.url, timeout: 90, env: { WIISTERO_UPDATE_MS: '50' } })
   const js = await connectJs(appId, roomId, relay.url)
   try {
     await until(() => js.state.joins.length > 0, 30000, 'join')

@@ -160,9 +160,12 @@ int main(int argc, char** argv) {
     });
 
     auto start = std::chrono::steady_clock::now();
+    // A slow game loop (like a 20 fps Wii game) must not lose messages that arrive in between update() calls.
+    const char* ms = std::getenv("WIISTERO_UPDATE_MS");
+    const int updateMs = ms ? std::atoi(ms) : 5;
     while (!quit) {
         client.update();
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        std::this_thread::sleep_for(std::chrono::milliseconds(updateMs));
         if (std::chrono::steady_clock::now() - start > std::chrono::seconds(timeoutSec)) {
             line("TIMEOUT");
             break;

@@ -19,7 +19,7 @@ libdatachannel + mbedTLS.
 `joinRoom` (`appId`, `password`, `trickleIce`, `rtcConfig.iceServers`/`turnConfig` equivalents, `relayConfig.urls` /
 `redundancy`, `maxUsers`, `passive`, user identity import/export), Nostr and MQTT strategies, `getSelf`, `getPeers`,
 `getUsers`, `ping`, `leave`, `onPeerJoin/Leave`, `onUserJoin/Leave`, `onError` (codes `relay-failed`,
-`peer-connect-failed`, `decrypt-failed`, `handshake-failed`, `room-full`, `peer-error`), `makeAction` with text /
+`peer-connect-failed`, `decrypt-failed`, `handshake-failed`, `room-full`, `peer-error`; Wiistero adds `message-queue-full` when `update()` is too slow and incoming messages had to be dropped), `makeAction` with text /
 JSON / binary, broadcast and targeted `send`, `onMessage(data, {peerId, userId, metadata})`, metadata, progress,
 `onReceive` gates, cancellation, request/response (`kind:"request"`).
 
