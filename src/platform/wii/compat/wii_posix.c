@@ -14,7 +14,7 @@ int __syscall_thread_detach(pthread_t thread) {
 
 /* libogc gives a pthread with default attributes a fixed 64 KiB stack. That is too small for libdatachannel's
  * worker threads (usrsctp's call chains plus logging overflow it and corrupt the heap), so default-attribute threads
- * get more. Linked with --wrap=pthread_create (see CMakeLists.txt); std::thread uses default attributes. */
+ * get more. Linked with --wrap=pthread_create (see platform.cmake); std::thread uses default attributes. */
 #define WIISTERO_DEFAULT_THREAD_STACK (256u * 1024u)
 
 extern int __real_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg);

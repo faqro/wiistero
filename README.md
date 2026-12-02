@@ -1,8 +1,8 @@
 # Wiistero
 
-**A native C++ networking library for Nintendo Wii that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
+**A native C++ networking library for Nintendo Wii and Nintendo 3DS that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
 
-A Phaser game using the unmodified `trystero` (Nostr) or `@trystero-p2p/mqtt` npm package and a game built with Wiistero.
+A Phaser game using the unmodified `trystero` (Nostr) or `@trystero-p2p/mqtt` npm package and a game built with Wiistero. One shared C++ core; the operating-system layer is a small per-platform backend ([docs/platforms.md](docs/platforms.md)): `desktop`, `wii` and `3ds`.
 
 ```cpp
 #include <wiistero/wiistero.hpp>
@@ -37,9 +37,10 @@ room->leave();
 | Protocol compatibility with Trystero 0.27.0 (Nostr + MQTT, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on desktop (Windows/MinGW and Linux/GCC 11) |
 | Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
 | Nintendo Wii (devkitPPC / libogc) | **Builds in CI and runs in the Dolphin emulator** with the complete WebRTC stack, passing the interop scenarios against unmodified Trystero (Nostr and MQTT, trickle/non-trickle, password rooms, both offer directions, public relays over `wss://`). **Not yet run on real hardware**: the test kit is ready, see [docs/hardware-testing.md](docs/hardware-testing.md) and [docs/wii.md](docs/wii.md) |
+| Nintendo 3DS (devkitARM / libctru) | **Builds and runs in the Azahar emulator** with the complete WebRTC stack, passing the interop scenarios against unmodified Trystero (Nostr and MQTT, trickle/non-trickle, password rooms, both offer directions, public relays over `wss://`). **Not yet run on a real 3DS**: see [docs/3ds.md](docs/3ds.md) |
 
 The release-blocking test from the design plan (*unmodified Phaser + Trystero ↔ real Wii hardware*) is the one remaining
-gate; run it with `tests/hardware/` (the SD card layout is published by CI as the `wiistero-hwtest-wii` artifact).
+gate for the Wii; run it with `tests/hardware/` (the SD card layout is published by CI as the `wiistero-hwtest-wii` artifact).
 
 ## Importing the library (from GitHub)
 
@@ -54,8 +55,9 @@ add_executable(mygame main.cpp)
 target_link_libraries(mygame PRIVATE wiistero::wiistero)
 ```
 
-Requirements: CMake ≥ 3.21, a C++17 compiler (GCC/Clang/MSVC, or devkitPPC for the Wii: pass
-`-DCMAKE_TOOLCHAIN_FILE=<wiistero>/cmake/WiiToolchain.cmake`). Options: `WIISTERO_FETCH_DEPS=OFF` to provide your own
+Requirements: CMake ≥ 3.21, a C++17 compiler (GCC/Clang/MSVC, or devkitPPC for the Wii / devkitARM for the 3DS: pass
+`-DCMAKE_TOOLCHAIN_FILE=<wiistero>/cmake/WiiToolchain.cmake` or `<wiistero>/cmake/3DSToolchain.cmake`; the platform
+backend is chosen from the toolchain, see [docs/platforms.md](docs/platforms.md)). On the 3DS also link `ctru m`. Options: `WIISTERO_FETCH_DEPS=OFF` to provide your own
 mbedTLS/libdatachannel targets, `WIISTERO_BUILD_WEBRTC=OFF` for a signaling-only build. `tests/consumer/` is a working example.
 
 ## What you get
@@ -95,11 +97,12 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 
 * [Protocol audit and wire formats](docs/protocol/overview.md) – every byte, with the Trystero source it comes from
 * [Compatibility: what is and is not supported](docs/protocol/compatibility.md)
-* [Glimmerdeep feature map](docs/glimmerdeep.md)
+* [Platform backends: how the shared core and the desktop / Wii / 3DS backends fit together](docs/platforms.md)
 * [Nintendo Wii port: status, porting notes, known gaps](docs/wii.md)
+* [Nintendo 3DS port: status, porting notes, known gaps](docs/3ds.md)
 * [Hardware testing: how to run the Wii ↔ Trystero release gate yourself](docs/hardware-testing.md)
 * [Testing](docs/testing.md)
-* [Examples](examples/): console chat, a game-style demo, a Wii example, a browser page using Trystero 0.27.0
+* [Examples](examples/): console chat, a game-style demo, a Wii example, a 3DS example, a browser page using Trystero 0.27.0
 
 ## Repository layout
 
@@ -107,7 +110,9 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 include/wiistero/   public headers        src/core       room logic, peer sessions, public API
 src/protocol        topics, crypto glue, identity, handshake, v3 action frames
 src/signaling       WebSocket+TLS, Nostr, MQTT          src/webrtc   libdatachannel backend + Trystero peer semantics
-src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)       src/platform  desktop / Wii (+ compat/ POSIX shims for libogc)
+src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)
+src/platform        platform.hpp (the interface) + one module per target: desktop/, wii/ (libogc), 3ds/ (libctru),
+                    common/ (shared console helpers); each has a platform.cmake, see docs/platforms.md
 tests/              unit, golden fixtures, interop + robustness against real Trystero, hardware/ (Wii test agent + orchestrator)
 ```
 

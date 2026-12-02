@@ -1,5 +1,9 @@
 # Nintendo Wii port
 
+The Wii backend is a self-contained platform module, `src/platform/wii/`, behind the interface in
+`src/platform/platform.hpp`; the rest of Wiistero is shared with the other targets. See
+[platforms.md](platforms.md) for how the modules fit together (and [3ds.md](3ds.md) for the Nintendo 3DS port).
+
 ## Status (read this first)
 
 | Piece | State |
@@ -34,6 +38,11 @@ Also verified: the unit tests (23) and the whole desktop interop/robustness suit
 described below, and the CI-style clean build (fresh checkout, the workflow's exact commands) producing a `boot.dol`
 that passes the same Dolphin run.
 
+**Re-verified after the platform-module refactor** (the Wii code moved into `src/platform/wii/` and the pieces shared with
+the 3DS into `src/platform/common/`, see [platforms.md](platforms.md)): the new `boot.dol` was run in **Dolphin 2609b**
+(JIT, HLE, host loopback) against unmodified Trystero 0.27.0. All six scenarios (nostr and mqtt × trickle / non-trickle /
+password room) pass in both offer directions, and the public relays pass over `wss://` with certificate verification.
+
 The timings come from the emulator's time base and are an *estimate* of console speed (use `--bench` on the console
 for the real numbers). They drive the advice in the checklist: avoid password rooms for casual play (the 600 000
 PBKDF2 iterations are Trystero's protocol constant and cannot be lowered without breaking compatibility), and run key
@@ -58,8 +67,8 @@ Without a local toolchain use the image CI uses (pinned by digest in `.github/wo
 ## Porting checklist
 
 1. **Toolchain smoke test.** ✅ Builds in CI and locally. (`-DWIISTERO_BUILD_WEBRTC=OFF` selects a signaling-only
-   build; it is not part of CI.) mbedTLS uses `cmake/wiistero_mbedtls_config_wii.h` (selected automatically when `WII`
-   is set).
+   build; it is not part of CI.) mbedTLS uses `src/platform/wii/mbedtls_config.h` (selected automatically by the Wii
+   platform module when `WII` is set).
 2. **Networking.** ✅ `net_init()` on a helper thread, DNS via `net_gethostbyname`, blocking connect then
    non-blocking I/O (`net_ioctl(FIONBIO)`), `net_send`/`net_recv` error codes. Verified with `ws://` Nostr and MQTT
    relays and with the control connection of the test agent. *Hardware to confirm:* behaviour on the real IOS stack
@@ -72,7 +81,7 @@ Without a local toolchain use the image CI uses (pinned by digest in `.github/wo
    `platform_wii.cpp` seeds from CPU-timing jitter, the console ID and the time base; **feed more** with
    `wiistero::addEntropy()` (controller timing; the test app does this every frame). All randomness, including what
    libdatachannel's DTLS requests through PSA Crypto and ICE/SCTP, comes from Wiistero's single CTR-DRBG
-   (`MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG`, `arc4random_buf` shim). The *quality* of the jitter on real silicon cannot be
+   (`MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG`, `wiistero_console_random_buf` shim). The *quality* of the jitter on real silicon cannot be
    verified in an emulator; keep calling `addEntropy()`.
 5. **WebRTC backend.** ✅ Ported and verified in Dolphin, see [Port notes](#port-notes-for-maintainers).
 6. **Memory and CPU.** ✅ Numbers above. Defaults of the test agent: `maxPeers = 4`, `maxMessageBytes = 512 KiB`,
@@ -88,30 +97,36 @@ comment next to it says why.
 
 **Build system**
 
-* `cmake/devkitPPC.cmake` adds `cmake/wii-compat/` (headers libogc lacks: `sys/uio.h`, `ifaddrs.h`,
-  `netinet/in_systm.h`, `netinet/ip.h`) with `-isystem`.
-* `cmake/patch_libdatachannel_wii.cmake` (FetchContent `PATCH_COMMAND`, Wii only) rewrites two `std::thread::detach()`
-  calls and gives libjuice a random source. Idempotent, and it fails loudly if upstream changes.
+* `cmake/devkitPPC.cmake` adds `src/platform/common/compat/include/` (headers libogc lacks: `sys/uio.h`, `ifaddrs.h`,
+  `netinet/in_systm.h`, `netinet/ip.h`; shared with the 3DS port) with `-isystem`.
+* `src/platform/common/patch_libdatachannel.cmake` (FetchContent `PATCH_COMMAND`, wired up by
+  `src/platform/wii/platform.cmake`) rewrites two `std::thread::detach()` calls (Wii only) and gives libjuice a random
+  source (shared with the 3DS port). Idempotent, and it fails loudly if upstream changes.
 * usrsctp: libogc's `struct sockaddr` has `sa_len`, which makes usrsctp copy `sa_len` bytes of the `AF_CONN` address; its
   `sockaddr_conn` has no length byte, so the copy was empty and `usrsctp_bind()` failed with `EADDRNOTAVAIL`. The
-  probe result is pre-seeded to `FALSE` (`cmake/dependencies.cmake`).
-* mbedTLS Wii config: `MBEDTLS_PLATFORM_MS_TIME_ALT`, `MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG`, no default entropy sources,
-  `MBEDTLS_FS_IO` kept (libdatachannel can load certificate files).
+  probe result is pre-seeded to `FALSE` (`wiistero_platform_prepare_dependencies()` in `src/platform/wii/platform.cmake`).
+* mbedTLS Wii config (`src/platform/wii/mbedtls_config.h`, on top of the console config shared with the 3DS in
+  `src/platform/common/mbedtls_config_console.h`): `MBEDTLS_PLATFORM_MS_TIME_ALT`, `MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG`,
+  no default entropy sources.
 * 64-bit atomics do not exist on the Gekko CPU (no `std::atomic<int64_t>`).
 
-**POSIX gaps filled** (`src/platform/wii/compat/`)
+**POSIX gaps filled** (`src/platform/wii/compat/`, plus the pieces shared with the 3DS in `src/platform/common/compat/`)
 
 * `wii_posix.c` (always linked): `std::thread::detach()` is unsupported on this toolchain (`pthread_detach` returns
   `ENOSYS`, the throw then kills the program from the thread destructor); libogc releases a thread's stack only in
-  `pthread_join()`. Wiistero uses `wiistero_thread::DetachedThread` (`src/utils/detached_thread.hpp`), which joins
+  `pthread_join()`. Wiistero uses `wiistero_thread::DetachedThread` (`src/utils/detached_thread.hpp`, join-on-detach
+  enabled by the `WIISTERO_DETACH_BY_JOIN` definition that the Wii module sets), which joins
   finished threads, for its own and libdatachannel's detached threads (a stray `detach()` now leaks instead of
   crashing). `pthread_create` is wrapped (`--wrap`) so default-attribute threads get a **256 KiB** stack instead of
   libogc's fixed 64 KiB, which usrsctp plus logging overflowed (heap corruption, jump to address 0).
 * `wii_compat.c` (WebRTC): IPv4-only `getaddrinfo`/`getnameinfo`/`getifaddrs` (the single interface from
-  `net_gethostip()`), `arc4random_buf` (forwards to the CSPRNG), `ioctl(FIONBIO)` applied to the *wrapped* `net_socket`
+  `net_gethostip()`) and `ioctl(FIONBIO)` applied to the *wrapped* `net_socket`
   id (libogc's POSIX `fcntl` does not reach IOS, leaving UDP sockets blocking so libjuice's thread never ran its
-  timers), and an in-process `pipe()` with `poll`/`read`/`write`/`close` wrappers (libogc `poll()` only knows sockets,
-  and the IOS stack may not offer loopback UDP, so libjuice's wake-up pipe cannot be a socket pair).
+  timers).
+* `common/compat/fake_pipe.c` (WebRTC, shared): an in-process `pipe()` with `poll`/`read`/`write`/`close` wrappers
+  (libogc `poll()` only knows sockets, and the IOS stack may not offer loopback UDP, so libjuice's wake-up pipe cannot
+  be a socket pair); `common/compat/console_random.c`: `wiistero_console_random_buf`, which forwards to the CSPRNG
+  (libjuice's and usrsctp's random source).
 * `socInit()` registers the `soc:` device behind libogc's POSIX `socket()`; without it `socket()` fails with `ENODEV`.
 
 **Behaviour you need to know**

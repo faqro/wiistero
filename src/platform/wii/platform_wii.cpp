@@ -15,31 +15,21 @@
 #include <thread>
 
 #include <mbedtls/platform_time.h>
-#include <psa/crypto.h>
 
 #include "crypto/crypto.hpp"
+#include "platform/common/console.h"
 #include "platform/platform.hpp"
 #include "utils/detached_thread.hpp"
 
-#ifdef WIISTERO_HAVE_LIBDATACHANNEL
-extern "C" void wiistero_wii_compat_set_random(void (*fn)(void*, size_t));
-#endif
 extern "C" void wiistero_wii_posix_init(void);
 // libogc registers the "soc:" device behind POSIX socket()/bind()/poll() (used by libjuice and usrsctp) here; it is
 // not declared in any header.
 extern "C" int socInit(void);
 extern "C" int socExit(void);
 
-// Monotonic millisecond clock for mbedTLS (MBEDTLS_PLATFORM_MS_TIME_ALT, see cmake/wiistero_mbedtls_config_wii.h).
+// Monotonic millisecond clock for mbedTLS (MBEDTLS_PLATFORM_MS_TIME_ALT, see mbedtls_config.h). The PSA random source
+// shared with the 3DS port is in src/platform/common/console_mbedtls.cpp.
 extern "C" mbedtls_ms_time_t mbedtls_ms_time(void) { return static_cast<mbedtls_ms_time_t>(ticks_to_millisecs(gettime())); }
-
-// PSA Crypto's random source (MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG): Wiistero's CSPRNG.
-extern "C" psa_status_t mbedtls_psa_external_get_random(mbedtls_psa_external_random_context_t*, uint8_t* output,
-                                                        size_t outputSize, size_t* outputLength) {
-    wiistero::crypto::randomBytes(output, outputSize);
-    *outputLength = outputSize;
-    return PSA_SUCCESS;
-}
 
 namespace wiistero {
 namespace platform {
@@ -66,9 +56,10 @@ uint64_t mixIn(uint64_t h, uint64_t v) {
 bool networkInit() {
     std::lock_guard<std::mutex> lock(gNetMutex);
     wiistero_wii_posix_init(); // pulls in the std::thread::detach() support from compat/wii_posix.c
+    wiistero_console_mbedtls_init(); // pulls in the PSA random source (common/console_mbedtls.cpp)
 #ifdef WIISTERO_HAVE_LIBDATACHANNEL
-    // usrsctp's random numbers come from Wiistero's CSPRNG (see src/platform/wii/compat/wii_compat.c)
-    wiistero_wii_compat_set_random([](void* buf, size_t len) { crypto::randomBytes(static_cast<uint8_t*>(buf), len); });
+    // usrsctp's and libjuice's random numbers come from Wiistero's CSPRNG (see src/platform/common/compat)
+    wiistero_console_set_random([](void* buf, size_t len) { crypto::randomBytes(static_cast<uint8_t*>(buf), len); });
 #endif
     if (gNetRefs++ == 0) {
         gNetState = 1;

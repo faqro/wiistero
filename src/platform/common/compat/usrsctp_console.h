@@ -1,6 +1,6 @@
-/* Force-included (-include) when compiling usrsctp for the Wii: fills the few BSD/POSIX gaps in libogc. */
-#ifndef WIISTERO_WII_USRSCTP_COMPAT_H
-#define WIISTERO_WII_USRSCTP_COMPAT_H
+/* Force-included (-include) when compiling usrsctp for a console: fills the few BSD/POSIX gaps in libogc/libctru. */
+#ifndef WIISTERO_CONSOLE_USRSCTP_COMPAT_H
+#define WIISTERO_CONSOLE_USRSCTP_COMPAT_H
 
 #include <sys/types.h>
 #include <arpa/inet.h> /* htonl/ntohl... must be declared before usrsctp's own implicit uses */

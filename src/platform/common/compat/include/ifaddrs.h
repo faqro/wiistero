@@ -1,6 +1,7 @@
-/* Wii compat: libogc has no getifaddrs(). The Wii has a single IPv4 interface; wii_compat.c reports it. */
-#ifndef WIISTERO_WII_COMPAT_IFADDRS_H
-#define WIISTERO_WII_COMPAT_IFADDRS_H
+/* Console compat: libogc and libctru have no getifaddrs(). Both consoles have a single IPv4 interface; the port's
+ * compat/*.c reports it. */
+#ifndef WIISTERO_CONSOLE_COMPAT_IFADDRS_H
+#define WIISTERO_CONSOLE_COMPAT_IFADDRS_H
 
 #include <sys/socket.h>
 

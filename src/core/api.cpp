@@ -122,7 +122,7 @@ std::shared_ptr<Room> Client::reconnectWithStrategy(const std::shared_ptr<Room>&
 
 void Client::update() {
     if (!initialized_) return;
-    wiistero_thread::reapFinished(); // frees finished helper threads (a no-op off the Wii)
+    wiistero_thread::reapFinished(); // frees finished helper threads (a no-op unless the platform joins detached threads)
     if (!engine_->hasWorker()) engine_->runOnce(0);
     std::vector<Room*> rooms;
     {

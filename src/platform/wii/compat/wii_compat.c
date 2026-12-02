@@ -1,13 +1,12 @@
-/* POSIX functions that libjuice/usrsctp/libdatachannel call and libogc does not provide. Pure C and independent
- * of the rest of Wiistero: the random source is registered by the platform layer (platform_wii.cpp) before any
- * WebRTC code runs. Linked with --wrap=poll,read,write,close (see CMakeLists.txt) so that the emulated pipe()
- * below can be waited on together with real sockets. IPv4 only, like libogc. */
+/* POSIX functions that libjuice/usrsctp/libdatachannel call and libogc does not provide: interface enumeration,
+ * name resolution on top of net_gethostbyname() and ioctl(FIONBIO). The pipe() emulation and the random source
+ * shared with the 3DS port live in src/platform/common/compat. Pure C and independent of the rest of Wiistero.
+ * IPv4 only, like libogc. */
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <netdb.h>
 #include <network.h>
-#include <poll.h>
 #include <pthread.h>
 #include <arpa/inet.h>
 #include <stdio.h>
@@ -17,18 +16,6 @@
 #include <sys/ioctl.h>
 #include <sys/iosupport.h>
 #include <unistd.h>
-
-/* ---------------------------------------------------------------- randomness */
-
-typedef void (*wiistero_random_fn)(void* buf, size_t len);
-static wiistero_random_fn gRandom = NULL;
-
-void wiistero_wii_compat_set_random(wiistero_random_fn fn) { gRandom = fn; }
-
-void arc4random_buf(void* buf, size_t len) {
-    if (!gRandom) abort(); /* never hand out predictable randomness */
-    gRandom(buf, len);
-}
 
 /* ---------------------------------------------------------------- interfaces */
 
@@ -199,161 +186,4 @@ int ioctl(int fd, int request, ...) {
     }
     errno = ENOTSUP;
     return -1;
-}
-
-/* ---------------------------------------------------------------- pipe() emulation
- * libjuice interrupts its poll() thread by writing to a pipe. libogc's poll() only understands sockets and
- * the IOS stack may not offer loopback UDP, so pipes are in-process counters with fake descriptors that the
- * wrapped poll()/read()/write()/close() recognise. Every other descriptor goes to the real function. */
-
-#define PIPE_FD_BASE 0x6000
-#define PIPE_MAX 8
-
-struct FakePipe {
-    int used;
-    int bytes;
-};
-static struct FakePipe gPipes[PIPE_MAX];
-static pthread_mutex_t gPipeLock = PTHREAD_MUTEX_INITIALIZER;
-
-static int fakeIndex(int fd) {
-    int i = (fd - PIPE_FD_BASE) / 2;
-    return (fd >= PIPE_FD_BASE && i < PIPE_MAX) ? i : -1;
-}
-static int fakeIsRead(int fd) { return ((fd - PIPE_FD_BASE) & 1) == 0; }
-
-int pipe(int fds[2]) {
-    pthread_mutex_lock(&gPipeLock);
-    for (int i = 0; i < PIPE_MAX; i++) {
-        if (!gPipes[i].used) {
-            gPipes[i].used = 1;
-            gPipes[i].bytes = 0;
-            fds[0] = PIPE_FD_BASE + 2 * i;
-            fds[1] = PIPE_FD_BASE + 2 * i + 1;
-            pthread_mutex_unlock(&gPipeLock);
-            return 0;
-        }
-    }
-    pthread_mutex_unlock(&gPipeLock);
-    errno = EMFILE;
-    return -1;
-}
-
-extern ssize_t __real_read(int fd, void* buf, size_t len);
-extern ssize_t __real_write(int fd, const void* buf, size_t len);
-extern int __real_close(int fd);
-extern int __real_poll(struct pollfd* fds, nfds_t nfds, int timeout);
-
-ssize_t __wrap_read(int fd, void* buf, size_t len) {
-    int i = fakeIndex(fd);
-    if (i < 0) return __real_read(fd, buf, len);
-    ssize_t n = -1;
-    pthread_mutex_lock(&gPipeLock);
-    if (gPipes[i].used && gPipes[i].bytes > 0 && len > 0) {
-        n = (ssize_t)(len < (size_t)gPipes[i].bytes ? len : (size_t)gPipes[i].bytes);
-        gPipes[i].bytes -= (int)n;
-        memset(buf, 0, (size_t)n);
-    } else {
-        errno = EAGAIN;
-    }
-    pthread_mutex_unlock(&gPipeLock);
-    return n;
-}
-
-ssize_t __wrap_write(int fd, const void* buf, size_t len) {
-    int i = fakeIndex(fd);
-    if (i < 0) return __real_write(fd, buf, len);
-    pthread_mutex_lock(&gPipeLock);
-    if (gPipes[i].bytes < 4096) gPipes[i].bytes += (int)(len ? len : 1);
-    pthread_mutex_unlock(&gPipeLock);
-    return (ssize_t)len;
-}
-
-int __wrap_close(int fd) {
-    int i = fakeIndex(fd);
-    if (i < 0) return __real_close(fd);
-    pthread_mutex_lock(&gPipeLock);
-    /* the pair is released when its read end is closed; the write end is closed alongside it */
-    if (fakeIsRead(fd)) gPipes[i].used = 0;
-    pthread_mutex_unlock(&gPipeLock);
-    return 0;
-}
-
-#define POLL_SLICE_MS 10
-
-int __wrap_poll(struct pollfd* fds, nfds_t nfds, int timeout) {
-    int haveFake = 0;
-    for (nfds_t k = 0; k < nfds; k++)
-        if (fakeIndex(fds[k].fd) >= 0) haveFake = 1;
-    if (!haveFake) return __real_poll(fds, nfds, timeout);
-
-    /* libjuice polls the sockets of every peer connection from one thread: size the scratch arrays to fit. */
-    struct pollfd realStack[32];
-    int mapStack[32];
-    struct pollfd* real = realStack;
-    int* realMap = mapStack;
-    if (nfds > 32) {
-        real = (struct pollfd*)malloc(nfds * sizeof *real);
-        realMap = (int*)malloc(nfds * sizeof *realMap);
-        if (!real || !realMap) {
-            free(real);
-            free(realMap);
-            errno = ENOMEM;
-            return -1;
-        }
-    }
-    nfds_t realCount = 0;
-    for (nfds_t k = 0; k < nfds; k++) {
-        fds[k].revents = 0;
-        if (fakeIndex(fds[k].fd) < 0) {
-            real[realCount] = fds[k];
-            real[realCount].revents = 0;
-            realMap[realCount++] = (int)k;
-        }
-    }
-
-    int result = 0;
-    unsigned long waited = 0;
-    for (;;) {
-        int ready = 0;
-        pthread_mutex_lock(&gPipeLock);
-        for (nfds_t k = 0; k < nfds; k++) {
-            int i = fakeIndex(fds[k].fd);
-            if (i < 0) continue;
-            fds[k].revents = 0;
-            if ((fds[k].events & POLLIN) && fakeIsRead(fds[k].fd) && gPipes[i].bytes > 0) fds[k].revents = POLLIN;
-            if ((fds[k].events & POLLOUT) && !fakeIsRead(fds[k].fd)) fds[k].revents |= POLLOUT;
-            if (fds[k].revents) ready++;
-        }
-        pthread_mutex_unlock(&gPipeLock);
-
-        int slice = POLL_SLICE_MS;
-        if (timeout >= 0 && (unsigned long)timeout - waited < (unsigned long)POLL_SLICE_MS)
-            slice = (int)((unsigned long)timeout - waited);
-        if (ready > 0) slice = 0;
-        if (realCount > 0) {
-            int rc = __real_poll(real, realCount, slice);
-            if (rc < 0) {
-                result = rc;
-                break;
-            }
-            for (nfds_t r = 0; r < realCount; r++) {
-                fds[realMap[r]].revents = real[r].revents;
-                if (real[r].revents) ready++;
-            }
-        } else if (slice > 0) {
-            usleep((useconds_t)slice * 1000);
-        }
-        if (ready > 0) {
-            result = ready;
-            break;
-        }
-        waited += (unsigned long)slice;
-        if (timeout >= 0 && waited >= (unsigned long)timeout) break;
-    }
-    if (real != realStack) {
-        free(real);
-        free(realMap);
-    }
-    return result;
 }

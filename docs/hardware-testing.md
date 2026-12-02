@@ -133,13 +133,20 @@ Without a local toolchain use the Docker image CI uses:
 
 ## Running it without a console
 
-The identical code runs in two other places, which is what CI and development use:
+The identical code runs in other places, which is what CI and development use:
 
 * **Desktop agent** (`wiistero_hwtest_agent`, built with the normal desktop build): rehearses the whole orchestrator
   protocol. `node run-hardware.mjs --lan-ip 127.0.0.1` in one terminal, `build/tests/hardware/wiistero_hwtest_agent
   --host 127.0.0.1` in another.
 * **Dolphin**: boots the real PowerPC `boot.dol`. Use a FAT32 SD image containing `wiistero/hwtest.ini` with
   `host=127.0.0.1` (Dolphin's emulated network reaches host sockets directly) and start Dolphin with the `.dol`.
+  Dolphin can also build the SD card from a folder (`WiiSDCardEnableFolderSync`, folder `Load/WiiSDSync`).
+* **Nintendo 3DS** (`tests/hardware/3ds_main.cpp`, configure with `-DWIISTERO_BUILD_HARDWARE_TEST=ON` and the
+  `cmake/3DSToolchain.cmake` toolchain, result `wiistero_hwtest_3ds.3dsx`): copy it to `sdmc:/3ds/`, put `host=` / `port=`
+  in `sdmc:/3ds/wiistero/hwtest.ini` (and `cacert.pem` next to it for `--public`), run the orchestrator as above and start
+  the app from the Homebrew Launcher, or in the **Azahar** emulator (`azahar.exe wiistero_hwtest_3ds.3dsx` with
+  `host=127.0.0.1`; its `sdmc:` is the `sdmc/` folder of Azahar's user directory). Press START to exit. The 3DS agent
+  announces itself as `3ds`; see [3ds.md](3ds.md).
 
 ## Evidence from the emulator
 
