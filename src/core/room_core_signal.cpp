@@ -432,6 +432,7 @@ std::shared_ptr<webrtc::Peer> RoomCore::createPeer(bool initiator, const std::st
     webrtc::PeerOptions o;
     o.rtc.iceServers = webrtc::resolveIceServers(cfg_.ice);
     o.rtc.relayOnly = cfg_.ice.relayOnly;
+    o.rtc.dtlsRole = cfg_.ice.dtlsRole;
     o.rtc.verboseLogging = cfg_.ice.verboseLogging;
     o.trickleIce = cfg_.trickleIce;
     o.iceTimeoutMs = cfg_.ice.gatheringTimeoutMs;

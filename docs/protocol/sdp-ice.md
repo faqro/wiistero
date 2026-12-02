@@ -17,6 +17,12 @@ Source: `peer.mjs`. Implementation: `src/webrtc/peer.cpp`, `src/webrtc/libdatach
   `ice.additionalServers` is appended (Trystero's `turnConfig`); `ice.useDefaultServers=false` replaces the defaults
   (Trystero's `rtcConfig.iceServers`); `ice.relayOnly` sets `iceTransportPolicy: "relay"`.
 * A connection in `disconnected` for 5 s, or `failed/closed`, closes the peer.
+* **DTLS role** (`ice.dtlsRole`, default `DtlsRole::Client`): Wiistero's offers say `a=setup:active` instead of the
+  JSEP-mandated `actpass`, so the browser answers `passive` and Wiistero is the DTLS *client* whichever side's offer wins
+  the race. With `actpass`, current Chrome answers `active` and Wiistero becomes the DTLS *server*; the bundled mbedTLS
+  cannot reassemble Chrome's fragmented ClientHello (`SSL - The requested feature is not available`), which showed up as
+  joins that hang about one time in three. Chrome accepts the `active` offer; other browsers are untested, so set
+  `DtlsRole::Standard` if one of them rejects it. Answers are never changed.
 
 mDNS note: browsers hide host IPs behind `*.local` names. libjuice does not resolve mDNS, so two machines on the
 same LAN rely on server-reflexive candidates (hairpin NAT) unless the browser exposes host candidates.

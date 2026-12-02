@@ -19,6 +19,16 @@ std::vector<IceServer> resolveIceServers(const IceConfig& config) {
     return servers;
 }
 
+std::string applyDtlsRole(const std::string& sdp, bool isOffer, DtlsRole role) {
+    if (!isOffer || role != DtlsRole::Client) return sdp;
+    static const std::string from = "a=setup:actpass";
+    std::string out = sdp;
+    for (size_t pos = out.find(from); pos != std::string::npos; pos = out.find(from, pos)) {
+        out.replace(pos, from.size(), "a=setup:active");
+    }
+    return out;
+}
+
 #if defined(WIISTERO_HAVE_LIBDATACHANNEL)
 
 namespace {
@@ -91,7 +101,7 @@ PcState mapIceState(rtc::PeerConnection::IceState s) {
 
 class DataChannelConnection : public RtcConnection {
 public:
-    explicit DataChannelConnection(const RtcSettings& settings) {
+    explicit DataChannelConnection(const RtcSettings& settings) : dtlsRole_(settings.dtlsRole) {
         // Route libdatachannel/libjuice diagnostics (ICE gathering, DTLS, SCTP) into Wiistero's logger.
         static std::once_flag loggerOnce;
         std::call_once(loggerOnce, [&settings] {
@@ -142,8 +152,10 @@ public:
     void setCallbacks(Callbacks cb) override {
         cb_ = std::make_shared<Callbacks>(std::move(cb));
         auto cbs = cb_;
-        pc_->onLocalDescription([cbs](rtc::Description d) {
-            if (cbs->onLocalDescription) cbs->onLocalDescription(d.typeString(), std::string(d));
+        pc_->onLocalDescription([cbs, role = dtlsRole_](rtc::Description d) {
+            if (cbs->onLocalDescription)
+                cbs->onLocalDescription(d.typeString(),
+                                        applyDtlsRole(std::string(d), d.type() == rtc::Description::Type::Offer, role));
         });
         pc_->onLocalCandidate([cbs](rtc::Candidate c) {
             if (cbs->onLocalCandidate) cbs->onLocalCandidate(c.candidate(), c.mid());
@@ -205,7 +217,7 @@ public:
         auto pc = pcPtr();
         if (!pc) return {};
         auto d = pc->localDescription();
-        return d ? std::string(*d) : std::string();
+        return d ? applyDtlsRole(std::string(*d), d->type() == rtc::Description::Type::Offer, dtlsRole_) : std::string();
     }
     std::string remoteSdp() override {
         auto pc = pcPtr();
@@ -327,6 +339,7 @@ private:
 
     std::mutex m_;
     std::shared_ptr<rtc::PeerConnection> pc_;
+    DtlsRole dtlsRole_ = DtlsRole::Client;
     std::shared_ptr<rtc::DataChannel> dc_;
     std::shared_ptr<Callbacks> cb_;
 };

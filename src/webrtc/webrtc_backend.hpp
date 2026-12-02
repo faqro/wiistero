@@ -15,6 +15,7 @@ namespace webrtc {
 struct RtcSettings {
     std::vector<IceServer> iceServers;
     bool relayOnly = false;
+    DtlsRole dtlsRole = DtlsRole::Client;
     bool verboseLogging = false;
     uint16_t portRangeBegin = 0;
     uint16_t portRangeEnd = 0;
@@ -66,6 +67,10 @@ using RtcFactory = std::function<std::unique_ptr<RtcConnection>(const RtcSetting
 
 /// Default backend (libdatachannel). Returns nullptr if Wiistero was built without WebRTC.
 std::unique_ptr<RtcConnection> makeDefaultConnection(const RtcSettings& settings);
+
+/// Applies `role` to a local description before it is signaled: with DtlsRole::Client an offer's
+/// `a=setup:actpass` becomes `a=setup:active`. Answers and DtlsRole::Standard are returned unchanged.
+std::string applyDtlsRole(const std::string& sdp, bool isOffer, DtlsRole role);
 
 /// Flattens IceConfig into the server list Trystero would use (defaults first, then additional servers).
 std::vector<IceServer> resolveIceServers(const IceConfig& config);

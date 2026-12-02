@@ -85,6 +85,7 @@ IceServer turn; turn.urls = {"turn:turn.example.com:3478", "turns:turn.example.c
 turn.username = "short-lived-user"; turn.credential = "short-lived-secret";   // never hard-code these
 config.ice.additionalServers.push_back(turn);             // Trystero's turnConfig
 config.ice.relayOnly = false;
+config.ice.dtlsRole = DtlsRole::Client;                   // default: always the DTLS client (see docs/protocol/sdp-ice.md)
 config.relay.urls = {"wss://relay.example/"};             // override defaults (relayConfig.urls)
 config.password = "room secret";                          // optional, interoperates with Trystero's `password`
 config.identityPath = "sd:/mygame/identity.key";          // persistent userId

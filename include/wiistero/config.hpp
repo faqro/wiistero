@@ -29,6 +29,17 @@ struct IceServer {
     std::string credential;
 };
 
+/// Which side of the DTLS handshake Wiistero takes when it sends the SDP offer.
+enum class DtlsRole {
+    /// Offers say `a=setup:actpass` (RFC 8829) and the answerer picks the role. Current browsers answer `active`, so
+    /// Wiistero becomes the DTLS *server*, and mbedTLS cannot reassemble the fragmented ClientHello that Chrome's
+    /// BoringSSL sends: the connection then fails with "SSL - The requested feature is not available".
+    Standard,
+    /// Offers say `a=setup:active`: the browser answers `passive` and Wiistero is always the DTLS client, whichever
+    /// side's offer wins Trystero's offer/answer race. Technically outside JSEP, but accepted by Chrome. Default.
+    Client,
+};
+
 struct IceConfig {
     /// Google x3 + Cloudflare STUN (Trystero 0.27.0 defaults).
     bool useDefaultServers = true;
@@ -36,6 +47,8 @@ struct IceConfig {
     std::vector<IceServer> additionalServers;
     /// RTCConfiguration.iceTransportPolicy = "relay".
     bool relayOnly = false;
+    /// DTLS role taken by the offerer. See DtlsRole; set Standard to send spec-conformant `actpass` offers.
+    DtlsRole dtlsRole = DtlsRole::Client;
     uint32_t gatheringTimeoutMs = 15000;
     /// Accepted for configuration parity with browsers (rtcConfig.iceCandidatePoolSize). No effect.
     uint32_t candidatePoolSize = 0;

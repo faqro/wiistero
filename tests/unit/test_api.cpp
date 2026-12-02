@@ -227,6 +227,17 @@ TEST(room_api_validation_and_unreachable_relays) {
     client.shutdown();
 }
 
+TEST(offers_take_the_dtls_client_role) {
+    using webrtc::applyDtlsRole;
+    const std::string offer = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=setup:actpass\r\na=mid:0\r\n";
+    const std::string answer = "v=0\r\na=setup:active\r\n";
+    CHECK(applyDtlsRole(offer, true, DtlsRole::Client).find("a=setup:active\r\na=mid:0") != std::string::npos);
+    CHECK(applyDtlsRole(offer, true, DtlsRole::Client).find("actpass") == std::string::npos);
+    CHECK(applyDtlsRole(offer, true, DtlsRole::Standard) == offer);
+    CHECK(applyDtlsRole("v=0\r\na=setup:actpass\r\n", false, DtlsRole::Client) == "v=0\r\na=setup:actpass\r\n");
+    CHECK(applyDtlsRole(answer, false, DtlsRole::Client) == answer);
+}
+
 TEST(one_client_serves_both_strategies_with_their_own_relays) {
     WiisteroConfig cfg;
     cfg.appId = "unit-switch";
