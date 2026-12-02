@@ -2,7 +2,7 @@
 
 **A native C++ networking library for Nintendo Wii and Nintendo 3DS that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
 
-A Phaser game using the unmodified `trystero` (Nostr) or `@trystero-p2p/mqtt` npm package and a game built with Wiistero. One shared C++ core; the operating-system layer is a small per-platform backend ([docs/platforms.md](docs/platforms.md)): `desktop`, `wii` and `3ds`.
+A browser app using the unmodified `trystero` (Nostr) or `@trystero-p2p/mqtt` npm package and a game built with Wiistero. One shared C++ core; the operating-system layer is a small per-platform backend ([docs/platforms.md](docs/platforms.md)): `desktop`, `wii` and `3ds`.
 
 ```cpp
 #include <wiistero/wiistero.hpp>
@@ -15,7 +15,7 @@ config.trickleIce = false;                      // optional, like Trystero's tri
 
 Client client(config);
 client.initialize();                            // never blocks on the network
-auto room = client.joinRoom("gd-AB12");
+auto room = client.joinRoom("my-room");
 
 room->onPeerJoin([](const PeerEvent& e) { /* authenticated peer */ });
 Action pstate = room->makeAction("pstate");
@@ -39,7 +39,7 @@ room->leave();
 | Nintendo Wii (devkitPPC / libogc) | **Builds in CI and runs in the Dolphin emulator** with the complete WebRTC stack, passing the interop scenarios against unmodified Trystero (Nostr and MQTT, trickle/non-trickle, password rooms, both offer directions, public relays over `wss://`). **Not yet run on real hardware**: the test kit is ready, see [docs/hardware-testing.md](docs/hardware-testing.md) and [docs/wii.md](docs/wii.md) |
 | Nintendo 3DS (devkitARM / libctru) | **Builds and runs in the Azahar emulator** with the complete WebRTC stack, passing the interop scenarios against unmodified Trystero (Nostr and MQTT, trickle/non-trickle, password rooms, both offer directions, public relays over `wss://`). **Not yet run on a real 3DS**: see [docs/3ds.md](docs/3ds.md) |
 
-The release-blocking test from the design plan (*unmodified Phaser + Trystero ↔ real Wii hardware*) is the one remaining
+The release-blocking test from the design plan (*an unmodified browser Trystero ↔ real Wii hardware*) is the one remaining
 gate for the Wii; run it with `tests/hardware/` (the SD card layout is published by CI as the `wiistero-hwtest-wii` artifact).
 
 ## Importing the library (from GitHub)
@@ -72,8 +72,7 @@ mbedTLS/libdatachannel targets, `WIISTERO_BUILD_WEBRTC=OFF` for a signaling-only
   identities, DTLS-bound dual-signature handshake – a peer is invisible until verified. User identities import/export in
   Trystero's `trystero_uk_…` format and persist via `identityPath`.
 * **ICE**: Google ×3 + Cloudflare STUN by default; add STUN/TURN, replace the list, relay-only policy, gathering timeout.
-* **Patterns** (`wiistero/patterns/patterns.hpp`): relay fallback, heartbeat/stale detection, deterministic host election,
-  Nostr⇄MQTT failover – the application patterns [Glimmerdeep](docs/glimmerdeep.md) builds on Trystero.
+* **Signaling backends**: one initialized `Client` serves both Nostr and MQTT; `setStrategy(strategy, relayUrls)` switches the backend for rooms joined from then on (see [docs/3ds.md](docs/3ds.md#switching-nostr--mqtt-at-run-time)).
 * **Threading**: networking runs on a worker thread; user callbacks run only inside `update()`. Bounded queues, backpressure,
   explicit resource limits (`ResourceLimits`).
 
@@ -103,7 +102,11 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 * [Nintendo 3DS port: status, porting notes, known gaps](docs/3ds.md)
 * [Hardware testing: how to run the Wii ↔ Trystero release gate yourself](docs/hardware-testing.md)
 * [Testing](docs/testing.md)
-* [Examples](examples/): console chat, a game-style demo, a Wii example, a 3DS example, a browser page using Trystero 0.27.0
+* [Examples](examples/): console chat, a Wii example, a 3DS example, a browser page using Trystero 0.27.0
+
+## Games using Wiistero
+
+* **glimmerdeep-3ds**: a Nintendo 3DS action roguelike with online co-op, built on Wiistero (the 3DS backend, Nostr / MQTT signaling and cross-play with a browser version using Trystero).
 
 ## Repository layout
 

@@ -107,6 +107,8 @@ struct RoomShared : std::enable_shared_from_this<RoomShared> {
     SelfInfo self;
     std::vector<PeerInfo> peers;
     std::atomic<bool> joined{false};
+    /// Set by Room::join(), cleared by Room::leave(): RoomCore holds a strong reference back to this object, so keeping it
+    /// after the room has left would be a reference cycle (the whole room, its relays and the CA-bundle copies would leak).
     std::shared_ptr<RoomCore> core;
     std::shared_ptr<Engine> engine;
     std::map<std::string, std::shared_ptr<ActionCore>> actions;
@@ -129,9 +131,12 @@ struct RoomShared : std::enable_shared_from_this<RoomShared> {
 
     template <typename T>
     void emit(HandlerList<T> RoomShared::*list, T value) {
-        auto self = shared_from_this();
+        // Weak: the queue lives in this object, so a strong capture would be a reference cycle (leak) for events still queued when the Room is destroyed.
+        std::weak_ptr<RoomShared> weakSelf = weak_from_this();
         std::lock_guard<std::mutex> lock(mutex);
-        events.push_back({false, [self, list, value = std::move(value)] {
+        events.push_back({false, [weakSelf, list, value = std::move(value)] {
+                              auto self = weakSelf.lock();
+                              if (!self) return;
                               std::vector<std::function<void(const T&)>> fns;
                               {
                                   std::lock_guard<std::mutex> l(self->mutex);
@@ -161,7 +166,8 @@ struct RoomShared : std::enable_shared_from_this<RoomShared> {
 
 struct ActionCore {
     std::string name;
-    std::shared_ptr<RoomShared> shared;
+    /// Weak: RoomShared owns its actions, so a strong back-reference would be a cycle that keeps a left room alive forever.
+    std::weak_ptr<RoomShared> shared;
     std::mutex mutex;
     std::vector<std::pair<uint64_t, Action::MessageHandler>> handlers;
     std::vector<std::pair<uint64_t, Action::RawHandler>> rawHandlers;
@@ -176,7 +182,7 @@ struct ActionCore {
 
 struct RequestCore {
     std::string name;
-    std::shared_ptr<RoomShared> shared;
+    std::weak_ptr<RoomShared> shared; ///< weak for the same reason as ActionCore::shared
     std::mutex mutex;
     RequestAction::RequestHandler handler;
     Action::ReceiveGate gate;

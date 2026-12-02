@@ -551,7 +551,9 @@ void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
             ctx.peerId = peerId;
             ctx.userId = self->userIdOf(peerId);
             ctx.metadata = std::move(meta);
-            bool queued = core->shared->pushMessage([core, p = std::move(p), ctx = std::move(ctx)]() mutable {
+            auto shared = core->shared.lock();
+            if (!shared) return;
+            bool queued = shared->pushMessage([core, p = std::move(p), ctx = std::move(ctx)]() mutable {
                 std::vector<Action::MessageHandler> hs;
                 std::vector<Action::RawHandler> raws;
                 {
@@ -604,7 +606,9 @@ void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
         PeerContext ctx;
         ctx.peerId = peerId;
         ctx.metadata = meta;
-        core->shared->pushControl([hs, ctx, progress] {
+        auto shared = core->shared.lock();
+        if (!shared) return;
+        shared->pushControl([hs, ctx, progress] {
             for (auto& h : hs) h(progress, ctx);
         });
     };
@@ -692,7 +696,8 @@ void RoomCore::deliverRequest(const std::shared_ptr<RequestCore>& rc, const std:
     if (meta->has("m")) ctx.metadata = meta->get("m");
     std::weak_ptr<RoomCore> weak = weak_from_this();
     Engine* engine = &engine_;
-    bool queued = rc->shared->pushMessage([rc, weak, engine, payload = std::move(payload), ctx, requestId]() mutable {
+    auto shared = rc->shared.lock();
+    bool queued = shared && shared->pushMessage([rc, weak, engine, payload = std::move(payload), ctx, requestId]() mutable {
         RequestAction::RequestHandler handler;
         {
             std::lock_guard<std::mutex> l(rc->mutex);
@@ -753,11 +758,11 @@ void RoomCore::leave(std::function<void()> done) {
         wire_->send(std::move(ws));
         wire_->tick();
     }
-    std::weak_ptr<RoomCore> weak = weak_from_this();
-    engine_.schedule(ids.empty() ? 0 : kLeaveFlushMs, [weak] {
-        auto self = weak.lock();
-        if (!self) return;
-        // Tear everything down.
+    // Strong capture: Room::leave() drops RoomShared::core right after this task is queued (to break the RoomShared <-> RoomCore cycle),
+    // so the core has to keep itself alive until the teardown below has run. The lambda (and with it this reference) is destroyed after it runs.
+    auto keepAlive = shared_from_this();
+    engine_.schedule(ids.empty() ? 0 : kLeaveFlushMs, [keepAlive] {
+        auto self = keepAlive;
         std::vector<std::shared_ptr<webrtc::Peer>> peers;
         for (auto& kv : self->entries_) {
             self->cancelTimer(kv.second.hsTimer);

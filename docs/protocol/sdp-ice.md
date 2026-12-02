@@ -6,7 +6,7 @@ Source: `peer.mjs`. Implementation: `src/webrtc/peer.cpp`, `src/webrtc/libdatach
   offer is sent immediately and ICE candidates follow as separate `candidate` messages whose plaintext is
   `JSON.stringify(RTCIceCandidate.toJSON())`:
   `{"candidate":"candidate:…","sdpMid":"0","sdpMLineIndex":0,"usernameFragment":"…"}`.
-* **Non-trickle mode** (`trickleIce: false`, used by Glimmerdeep) waits until gathering finishes and sends one SDP
+* **Non-trickle mode** (`trickleIce: false`) waits until gathering finishes and sends one SDP
   with all candidates. The wait ends at the earliest of: gathering complete; 150 ms after the first candidate of the
   kind the ICE servers should yield (`relay` if TURN is configured, `srflx/relay/prflx` if STUN, else any); 15 s
   (`ice.gatheringTimeoutMs`).

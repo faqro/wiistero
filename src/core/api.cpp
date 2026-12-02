@@ -228,10 +228,22 @@ void Room::leave() {
             else engine->runOnce(2);
         }
     }
+    core.reset(); // drop the local reference too, so the last one is released on the engine thread below
     {
         std::lock_guard<std::mutex> l(client_.roomsMutex_);
         client_.joinedKeys_.erase(key);
         client_.rooms_.erase(std::remove(client_.rooms_.begin(), client_.rooms_.end(), this), client_.rooms_.end());
+    }
+    {
+        // RoomCore owns a strong reference to RoomShared, so RoomShared must not keep the core once the room has left, or neither is
+        // ever freed. The core finishes its teardown on its own (see RoomCore::leave); its last reference is released on the engine thread.
+        std::shared_ptr<detail::RoomCore> released;
+        {
+            std::lock_guard<std::mutex> l(shared_->mutex);
+            released = std::move(shared_->core);
+            shared_->core.reset();
+        }
+        if (released && engine) engine->post([released = std::move(released)]() mutable { released.reset(); });
     }
     std::lock_guard<std::mutex> l(shared_->mutex);
     shared_->events.clear();
@@ -378,8 +390,8 @@ const std::string& Action::name() const {
 
 bool Action::send(const Payload& data, SendOptions options) {
     if (!core_) return false;
-    auto shared = core_->shared;
-    if (!shared->joined || !shared->core) return false;
+    auto shared = core_->shared.lock();
+    if (!shared || !shared->joined || !shared->core) return false;
     protocol::WireSend ws;
     ws.type = core_->name;
     ws.data = data;
@@ -430,8 +442,8 @@ bool Action::sendTo(const std::string& peerId, const Json& v, SendOptions o) {
 
 namespace {
 void refreshAction(const std::shared_ptr<detail::ActionCore>& ac) {
-    auto shared = ac->shared;
-    if (!shared->core || !shared->engine) return;
+    auto shared = ac->shared.lock();
+    if (!shared || !shared->core || !shared->engine) return;
     auto core = shared->core;
     shared->engine->post([core, ac] { core->refreshAction(ac); });
 }
@@ -516,8 +528,8 @@ Unsubscribe Action::onReceiveProgress(ProgressHandler handler) {
 
 bool RequestAction::request(const Payload& data, RequestOptions options, ResultCallback callback) {
     if (!core_) return false;
-    auto shared = core_->shared;
-    if (!shared->joined || !shared->core || options.target.empty()) return false;
+    auto shared = core_->shared.lock();
+    if (!shared || !shared->joined || !shared->core || options.target.empty()) return false;
     auto core = shared->core;
     std::string name = core_->name;
     shared->engine->post([core, shared, name, data, options, callback]() mutable {
@@ -536,8 +548,8 @@ void RequestAction::onRequest(RequestHandler handler) {
         std::lock_guard<std::mutex> l(core_->mutex);
         core_->handler = std::move(handler);
     }
-    auto shared = core_->shared;
-    if (!shared->core) return;
+    auto shared = core_->shared.lock();
+    if (!shared || !shared->core) return;
     auto core = shared->core;
     auto rc = core_;
     shared->engine->post([core, rc] { core->refreshRequest(rc); });
@@ -549,8 +561,8 @@ void RequestAction::onReceive(Action::ReceiveGate gate) {
         std::lock_guard<std::mutex> l(core_->mutex);
         core_->gate = std::move(gate);
     }
-    auto shared = core_->shared;
-    if (!shared->core) return;
+    auto shared = core_->shared.lock();
+    if (!shared || !shared->core) return;
     auto core = shared->core;
     auto rc = core_;
     shared->engine->post([core, rc] { core->refreshRequest(rc); });

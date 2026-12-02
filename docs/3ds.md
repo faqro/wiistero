@@ -110,12 +110,25 @@ libraries then run on libctru's own versions, which breaks libjuice's poll threa
 
 ### Switching Nostr ⇄ MQTT at run time
 
-Do not destroy and re-create a `Client` to change the signaling backend. Keep one and call
-`client.setStrategy(strategy, relayUrls)` (or `reconnectWithStrategy(room, strategy, relayUrls)`) before joining; see
-[glimmerdeep.md](glimmerdeep.md). A game that did destroy and re-create the `Client` in the Azahar emulator saw about
-1.2 MB of heap in use remaining after the second client was destroyed (not after the first). The cause is not known: a
-desktop loop of create / join / leave / shutdown / destroy shows flat memory, so it is specific to the console
-build, and it was not found yet.
+This applies to every platform. One initialized `Client` serves both backends: `setStrategy(strategy, relayUrls)` changes the
+strategy and the relay URL list together (an empty list means that backend's defaults), `setRelayUrls()` changes only the
+list, and `reconnectWithStrategy(room, strategy, relayUrls)` does both and rejoins. Rooms that are already joined keep the
+relays they started with. Do not destroy and re-create a `Client` to change the signaling backend.
+
+```cpp
+client.setStrategy(SignalingStrategy::MQTT, {"wss://broker.emqx.io:8084/mqtt"});
+auto room = client.joinRoom("ABCD");        // same room code, other backend
+```
+
+When to give up on a backend and in which order to try them (for example after a `relay-failed` error or when no peer shows
+up) is application policy and is not built into the library.
+Earlier versions leaked every room that was left: `Room::leave()` (or destroying a `Room`) did not free the room's relays,
+its action handlers or the copies of `tlsConfig.caBundlePem` the relays hold, because the room's shared state and its
+network core referenced each other with `shared_ptr`. Measured on the 3DS build (200 KB CA bundle, one relay): about
+396 KiB of heap per join/leave, almost all of it two copies of the CA bundle plus the relay / room objects that held them.
+This is fixed: a left room is freed once its
+teardown has run (the last reference is released on the engine thread, so call `client.update()` after `leave()` when
+you run without the worker thread). The `left_rooms_are_freed` unit test guards it.
 
 ## What the backend does
 

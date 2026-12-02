@@ -9,7 +9,6 @@
 #include "wiistero/identity.hpp"
 #include "wiistero/json.hpp"
 #include "wiistero/log.hpp"
-#include "wiistero/patterns/patterns.hpp"
 #include "wiistero/room.hpp"
 #include "wiistero/transports/mqtt.hpp"
 #include "wiistero/transports/nostr.hpp"

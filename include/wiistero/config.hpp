@@ -110,7 +110,7 @@ struct WiisteroConfig {
     ResourceLimits limits;
     ClockConfig clock;
 
-    /// Trystero's trickleIce option. Glimmerdeep uses false.
+    /// Trystero's trickleIce option. false = wait for ICE gathering to finish and send one complete SDP (non-trickle).
     bool trickleIce = true;
 
     /// Reuse one userId across sessions. Needs `identityPath` or `identityStorage`.

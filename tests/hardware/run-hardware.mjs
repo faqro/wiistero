@@ -194,7 +194,7 @@ const scenarios = []
 for (const strategy of ['nostr', 'mqtt']) {
   if (onlyStrategy && onlyStrategy !== strategy) continue
   scenarios.push([`${strategy} trickle`, { strategy, trickle: true, password: '' }])
-  scenarios.push([`${strategy} non-trickle (glimmerdeep config)`, { strategy, trickle: false, password: '' }])
+  scenarios.push([`${strategy} non-trickle`, { strategy, trickle: false, password: '' }])
   if (!quick) scenarios.push([`${strategy} password room`, { strategy, trickle: true, password: 'correct horse battery' }])
   if (flag('--public')) scenarios.push([`${strategy} PUBLIC relays (defaults, wss:// with certificate verification)`, { strategy, trickle: false, password: '', isPublic: true }])
 }

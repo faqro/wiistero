@@ -28,7 +28,7 @@ const out = { source: { package: '@trystero-p2p/core', version: core.version } }
 // --- topics
 const topicCases = [
   ['my-game', 'room-1', 'abcdefghij0123456789'],
-  ['glimmerdeep-roguelike-v1', 'gd-AB12', 'ZZZZZZZZZZZZZZZZZZZZ'],
+  ['example-game-v1', 'room-AB12', 'ZZZZZZZZZZZZZZZZZZZZ'],
   ['Ünï"cøde\\app', 'room "quoted" \u00e9\u4e2d\u6587\u{1F600}\n\t', 'q1w2e3r4t5y6u7i8o9p0']
 ]
 out.topics = []
@@ -69,7 +69,7 @@ out.identity = {
 }
 
 // --- relay selection (Nostr shuffles the default list by appId hash)
-out.relaySelection = ['my-game', 'glimmerdeep-roguelike-v1', 'glimmerdeep-phonepad-v1', 'Ünï'].map(appId => ({
+out.relaySelection = ['my-game', 'example-game-v1', 'example-game-v2', 'Ünï'].map(appId => ({
   appId,
   hash32: utils.strToNum(appId),
   relays: utils.shuffle(nostrIdx.defaultRelayUrls, utils.strToNum(appId)).slice(0, 5)

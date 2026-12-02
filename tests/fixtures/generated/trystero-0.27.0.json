@@ -13,12 +13,12 @@
    "peer": "Uz3DtTU6F7siJNu1OaddHioBAqv5acAasdx8otrDt80"
   },
   {
-   "appId": "glimmerdeep-roguelike-v1",
-   "roomId": "gd-AB12",
+   "appId": "example-game-v1",
+   "roomId": "room-AB12",
    "peerId": "ZZZZZZZZZZZZZZZZZZZZ",
-   "rootPlain": "[\"Trystero\",\"glimmerdeep-roguelike-v1\",\"gd-AB12\"]",
-   "root": "hoQRFnaNVk_M74oL62S5s4UUPRbDhXdD6eZSdwNJG0w",
-   "peer": "CJzHOh9p_XKLvdYmdBtKuI6PG82LWPOQBJKWTVoGVng"
+   "rootPlain": "[\"Trystero\",\"example-game-v1\",\"room-AB12\"]",
+   "root": "D2WLknx8eFeWmktSzTH0ar79bEkYeKXhcNKutf7mvVY",
+   "peer": "0-jGRntp_-Pia5XqOLaWjFPJ6GjxRKzVtcC_tv2ockA"
   },
   {
    "appId": "Ünï\"cøde\\app",
@@ -39,7 +39,7 @@
    "offerId": "off_1-2.3",
    "aad": "offer|abcdefghij0123456789|off_1-2.3",
    "plaintext": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\na=fingerprint:sha-256 AA:BB\r\n",
-   "ciphertext": "5-FhpMcSPzDhq8mCZnbkrBilvG4RNObxdooSC_3wxTP30_9sVPFRgU56f54PfLmfyM7ubIbjipAw-jyG-08bojlv7aShwhD8Nb1uxNTBda3A72pTaBGdOg"
+   "ciphertext": "BK4BfiTHtNrimnmE9BmwOwE_xfXX8xQ1nkfpsJRbbjHMHDiO5v8puf8s3U48dBlV8-82dNhmdp_wrDcD80DQ_kHOosXfYm77ItSCTkoBnkypxyE_CPEeSg"
   },
   {
    "password": "",
@@ -50,7 +50,7 @@
    "offerId": "x",
    "aad": "candidate|abcdefghij0123456789|x",
    "plaintext": "{\"candidate\":\"candidate:1 1 UDP 1 1.2.3.4 5 typ host\",\"sdpMid\":\"0\",\"sdpMLineIndex\":0}",
-   "ciphertext": "xdhF5SKP_z7LnvTPv9vAF-XUM9-f7XTHQStBu__E-LwhRmQS1snc1djnCt8lNw2iSstXFUDL7a58JxOM4Yqlk-4qqISidqygX3J_yr77iFob_wrGBgHQMajX6ZWqCykQjPge0BhHXu87IoEONAi4zBo"
+   "ciphertext": "cc8HsqCAEz-Jd2EwCLvgRg5eEtKeP3Ib1pMDbk9GhwH1ufduzMfpQ5yfh0vgX6gO3iPz-E3WB1vk0BfLyAH3LQceUFoAeSMT34alxtiHgAjF7v98tP-vWmo_dD0jtl9bQq6i-2HQYnOJXfvTZe2faU4"
   },
   {
    "password": "hunter2 ü",
@@ -61,7 +61,7 @@
    "offerId": "off_1-2.3",
    "aad": "offer|abcdefghij0123456789|off_1-2.3",
    "plaintext": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\na=fingerprint:sha-256 AA:BB\r\n",
-   "ciphertext": "6zogE6oOjj-v24DPYUdbjL9WnMgmJTzX28rqrVRHzBiI__qgd-DW3jdcLYh8KnZUNXfxKb-zLEVKCrmbyya-4X6w6G4hU1Gv1q6b-ThcG4FhWHS1Z6-Sdw"
+   "ciphertext": "RX80dH_1VAnT67zRGGf9v-U6oSbX9-h93wEF5TWJWZNZ8svfXt54NV4roUqQ-wnnouZKRQExZ7K21fTv-1a0aiudSb2ua9MsiYLperTsHJZ1oR_-nNsMpA"
   },
   {
    "password": "hunter2 ü",
@@ -72,19 +72,19 @@
    "offerId": "x",
    "aad": "candidate|abcdefghij0123456789|x",
    "plaintext": "{\"candidate\":\"candidate:1 1 UDP 1 1.2.3.4 5 typ host\",\"sdpMid\":\"0\",\"sdpMLineIndex\":0}",
-   "ciphertext": "vXKx0sqAhEVtjxZGMbL4Lwqbmbtwcf9sI1qiNUKiBjmghaoREXYEUidzY5FmEwOkEYwmc0OqdSXrmnz3pFDqgpNRaKb3Kv5bIpubEhv0WcMlBPZWBFnbg4HqaZLdzD2hdJqkjYsYowyD92xJgw7GeO4"
+   "ciphertext": "2h3uTLjyEpQQkSlPuYqdCZF0qkxN65uhmx8Xl63jZmXtTuo8PVYojSZgvSupUneMqwTxk5gl6NhVbquJAnZF0CY3Bw_9zxZrtgUiOVMfdxi8w8zj0ue6t_yPZALHVba9caMN-L5438JHMoQNuFnX5kM"
   }
  ],
  "identity": {
-  "d": "5P8TKeafEwUgZdbJI3LDH1w-BOtUOcnwg5qkRfEcofY",
-  "x": "hl0EEjVShFJEjT4kG57IfKPJ32ssZ8Qm2SaMdfucPxk",
-  "y": "BhTQKaldNFa7B3Z93e7XVSNJRpf9vcEpHMIbHLdYD1M",
-  "compactPub": "hl0EEjVShFJEjT4kG57IfKPJ32ssZ8Qm2SaMdfucPxk.BhTQKaldNFa7B3Z93e7XVSNJRpf9vcEpHMIbHLdYD1M",
-  "peerId": "WBsMD6DKvDi8JHRgH1Nx",
-  "userId": "5XOPV6y0PrDO9a8BqcwKfc",
-  "exportedKey": "trystero_uk_eyJkIjoiNVA4VEtlYWZFd1VnWmRiSkkzTERIMXctQk90VU9jbndnNXFrUmZFY29mWSIsIngiOiJobDBFRWpWU2hGSkVqVDRrRzU3SWZLUEozMnNzWjhRbTJTYU1kZnVjUHhrIiwieSI6IkJoVFFLYWxkTkZhN0IzWjkzZTdYVlNOSlJwZjl2Y0VwSE1JYkhMZFlEMU0ifQ",
+  "d": "9qVBRYruqcWPTSVkFFQ8kDHDZ_1oAWxWCO_ijSWv88U",
+  "x": "Yc-PROg7eJ8r87xv2rX1AArbi_kcBrp2x_7oneeLaxg",
+  "y": "sIk4fcmGGjDk_RD_hPQYxV73jgCWm7aSSA87u6xipAQ",
+  "compactPub": "Yc-PROg7eJ8r87xv2rX1AArbi_kcBrp2x_7oneeLaxg.sIk4fcmGGjDk_RD_hPQYxV73jgCWm7aSSA87u6xipAQ",
+  "peerId": "rrtkNi6oxId8uOjUVQ6i",
+  "userId": "SDQJ9zO5Bo2lhoy9dMsqSD",
+  "exportedKey": "trystero_uk_eyJkIjoiOXFWQlJZcnVxY1dQVFNWa0ZGUThrREhEWl8xb0FXeFdDT19palNXdjg4VSIsIngiOiJZYy1QUk9nN2VKOHI4N3h2MnJYMUFBcmJpX2tjQnJwMnhfN29uZWVMYXhnIiwieSI6InNJazRmY21HR2pEa19SRF9oUFFZeFY3M2pnQ1dtN2FTU0E4N3U2eGlwQVEifQ",
   "payloadHex": "68656c6c6f206964656e74697479",
-  "signatureHex": "723d370f732eae0b7cb70a2915fd419bb7a045b01c0aa22f538f80cce4c91a547bbae51d288f000ae821f7b0447a457bd560748ac5d4f9aa167164154c457614"
+  "signatureHex": "edeea36c0c2e9f38b0904f88e9a2e65d80f30259e77ee5a4a30ada461a22513554dfa6ab92d2a8c501dd7d550cf3c010fd9d8b6c02695035e69e9478ce51997b"
  },
  "relaySelection": [
   {
@@ -99,25 +99,25 @@
    ]
   },
   {
-   "appId": "glimmerdeep-roguelike-v1",
-   "hash32": 2933845559,
+   "appId": "example-game-v1",
+   "hash32": 287452856,
    "relays": [
-    "wss://nostr.azzamo.net",
-    "wss://relay.ditto.pub",
-    "wss://nostr.hifish.org",
+    "wss://fanfares.nostr1.com",
+    "wss://nostr-pub.wellorder.net",
+    "wss://nostr.data.haus",
     "wss://relay.notoshi.win",
-    "wss://yabu.me"
+    "wss://relay.masize.com"
    ]
   },
   {
-   "appId": "glimmerdeep-phonepad-v1",
-   "hash32": 1030516659,
+   "appId": "example-game-v2",
+   "hash32": 1672685246,
    "relays": [
-    "wss://nostr-pub.wellorder.net",
-    "wss://relay.nostrhub.fr",
-    "wss://nostr.hifish.org",
-    "wss://relay.mostro.network",
-    "wss://relay.notoshi.win"
+    "wss://bucket.coracle.social",
+    "wss://nostr.chaima.info",
+    "wss://soloco.nl",
+    "wss://nostr.sathoarder.com",
+    "wss://relay.nostr.com"
    ]
   },
   {
@@ -207,9 +207,9 @@
   ],
   "idPreimage": "[0,\"0000000000000000000000000000000000000000000000000000000000000000\",1700000000,25000,[[\"x\",\"topic\"]],\"{\\\"peerId\\\":\\\"abc\\\",\\\"nonce\\\":\\\"q\\\\\\\"x\\\"}\"]",
   "schnorr": {
-   "pub": "69eecc27bb940ea7594936ff1bc25feba8d5912c01ca42c7b4b8c60a14579939",
+   "pub": "953bc884fdf9a190c5046c20f58615c36a8adcdffab27643222bfc8eb830c70a",
    "msg": "d7bb738835bc641618ad819fabc3ef8790a73f779416abf62287e1554569cf34",
-   "sig": "93b7fb402645a81e5b5acd508ff11d6bdda92d9c8d6d5bc34e2885fe6d15e4ee62292fd9c144b5e2f43658b707f6434c2541293b07f11bcfc58b1a2525c671cf"
+   "sig": "48415878c60948172640dde965b60588f934489c9833f474f519bc65dcfff45ec5956c5a16f106324e235f9b3b5c80f7a13634629d8099d89069865800c6f515"
   }
  },
  "frames": [
