@@ -65,7 +65,7 @@ jobs:
           name: wiistero-hwtest-wii
           path: sd
 
-  3ds:
+  threeds:
     # Builds the complete library for the Nintendo 3DS, WebRTC engine included (libdatachannel + libjuice + usrsctp +
     # mbedTLS on libctru), plus the example and the hardware test agent as .3dsx. The image is pinned to the devkitARM release (16.1.0, tag 20260610)
     # the port was developed against; bump it deliberately. CI only builds; the runtime checks were done by hand in the Azahar emulator (docs/3ds.md).
