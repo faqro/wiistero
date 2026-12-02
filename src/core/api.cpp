@@ -120,6 +120,15 @@ std::shared_ptr<Room> Client::reconnectWithStrategy(const std::shared_ptr<Room>&
     return joinRoom(roomId);
 }
 
+std::shared_ptr<Room> Client::reconnectWithStrategy(const std::shared_ptr<Room>& room, SignalingStrategy strategy,
+                                                    std::vector<std::string> relayUrls) {
+    if (!room) return nullptr;
+    std::string roomId = room->roomId();
+    room->leave();
+    setStrategy(strategy, std::move(relayUrls));
+    return joinRoom(roomId);
+}
+
 void Client::update() {
     if (!initialized_) return;
     wiistero_thread::reapFinished(); // frees finished helper threads (a no-op unless the platform joins detached threads)

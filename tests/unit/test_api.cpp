@@ -226,3 +226,36 @@ TEST(room_api_validation_and_unreachable_relays) {
     room.leave();
     client.shutdown();
 }
+
+TEST(one_client_serves_both_strategies_with_their_own_relays) {
+    WiisteroConfig cfg;
+    cfg.appId = "unit-switch";
+    cfg.strategy = SignalingStrategy::Nostr;
+    cfg.relay.urls = {"ws://127.0.0.1:1"};
+    cfg.relay.warnOnRelayFailure = false;
+    cfg.persistentIdentity = false;
+    Client client(cfg);
+    CHECK(client.initialize());
+
+    auto relayUrlsSeen = [&](const std::string& roomId) {
+        auto room = client.joinRoom(roomId);
+        std::set<std::string> urls;
+        if (!room) return urls;
+        room->onRelayState([&](const RelayStateEvent& e) { urls.insert(e.url); });
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+        while (std::chrono::steady_clock::now() < deadline) {
+            client.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        room->leave();
+        return urls;
+    };
+
+    CHECK(relayUrlsSeen("r1") == std::set<std::string>{"ws://127.0.0.1:1"});
+    client.setStrategy(SignalingStrategy::MQTT, {"ws://127.0.0.1:2"});
+    CHECK(client.config().strategy == SignalingStrategy::MQTT);
+    CHECK(relayUrlsSeen("r1") == std::set<std::string>{"ws://127.0.0.1:2"});
+    client.setRelayUrls({"ws://127.0.0.1:3"});
+    CHECK(relayUrlsSeen("r1") == std::set<std::string>{"ws://127.0.0.1:3"});
+    client.shutdown();
+}

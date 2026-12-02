@@ -84,6 +84,39 @@ Configure the whole project with `-DCMAKE_TOOLCHAIN_FILE=<wiistero>/cmake/3DSToo
 `wiistero` target, so they follow it into your executable. The game code is the same as on any other platform
 (`Client`, `Room`, `Action`; see `examples/basic-room/3ds_main.cpp`); call `client.update()` once per frame.
 
+**The toolchain file has to be known before the first `project()` call**, so `FetchContent` cannot be the thing that
+downloads it: clone (or vendor) Wiistero first, pass `-DCMAKE_TOOLCHAIN_FILE=<clone>/cmake/3DSToolchain.cmake` on the
+command line, and pull the library in with `add_subdirectory(<clone>)`. The `FetchContent` snippet above works once the
+toolchain file is already in use, for example when your project has its own copy of it.
+
+### From a plain devkitARM Makefile
+
+A game that uses devkitPro's usual `Makefile` template does not need CMake for itself, only for building the libraries.
+Build Wiistero once with the toolchain file (`cmake --build build-3ds`); the `wiistero_makefile` target, part of `all`,
+copies the ten static libraries to `build-3ds/wiistero-3ds/lib/` and writes `build-3ds/wiistero-3ds/wiistero.mk` next to
+them:
+
+```make
+include path/to/build-3ds/wiistero-3ds/wiistero.mk
+CXXFLAGS += $(WIISTERO_CXXFLAGS)
+LDFLAGS  += $(WIISTERO_LDFLAGS)     # -L for the libraries and the --wrap options
+LIBS     := $(WIISTERO_LIBS) $(LIBS)
+```
+
+`WIISTERO_LIBS` has the libraries in a link order that works (inside `--start-group`/`--end-group`) followed by
+`-lctru -lm`. `WIISTERO_LDFLAGS` carries the `--wrap` options (`__syscall_thread_create`, `poll`, `read`, `write`, `close`,
+`fcntl`, `getaddrinfo`). Forgetting them is **not** a link error: the unwrapped functions still resolve, and the
+libraries then run on libctru's own versions, which breaks libjuice's poll thread and the 256 KiB thread stacks at run time.
+
+### Switching Nostr ⇄ MQTT at run time
+
+Do not destroy and re-create a `Client` to change the signaling backend. Keep one and call
+`client.setStrategy(strategy, relayUrls)` (or `reconnectWithStrategy(room, strategy, relayUrls)`) before joining; see
+[glimmerdeep.md](glimmerdeep.md). A game that did destroy and re-create the `Client` in the Azahar emulator saw about
+1.2 MB of heap in use remaining after the second client was destroyed (not after the first). The cause is not known: a
+desktop loop of create / join / leave / shutdown / destroy shows flat memory, so it is specific to the console
+build, and it was not found yet.
+
 ## What the backend does
 
 | Platform function | 3DS implementation |
@@ -140,13 +173,19 @@ Set these CMake cache variables (or the matching `-D` compile definitions) when 
 * **Memory.** An Old 3DS application has little RAM (64 MB, shared between the heap and linear memory) and a 3DS game
   uses most of it. Wiistero adds the SOC buffer (1 MiB), 256 KiB per thread (libdatachannel starts several, plus libjuice's
   poll thread) and mbedTLS buffers. Keep `config.limits` (`maxPeers`, `maxMessageBytes`, `maxReceiveBytes`) low and check the
-  heap/linear-heap split (`__ctru_heap_size`) of your game. Nothing has been measured on a console.
+  heap/linear-heap split (`__ctru_heap_size`) of your game. Measured in Azahar (not on a console), whole app including
+  the game: about 2 MiB in use right after `initialize()` with a 200 KB / 118-certificate Mozilla CA bundle, about 2 MB
+  more for one joined room with one connected peer, about 0.7 MB for a second `Client`.
+* **Start-up time.** `Client::initialize()` runs on the calling thread: 51 ms with an existing `identity.key` and 137 ms
+  when the key has to be generated, on the PC running Azahar. Expect more on an ARM11 (not measured); call it from a
+  loading screen.
 * **CPU.** The ARM11 cores are slow: a password room's PBKDF2 (600 000 iterations, Trystero's protocol constant) will take
   a long time. Run key derivation off the game thread (the library does) and avoid password rooms for casual play.
 * **Threads.** Only core 0 is used by default, so networking threads compete with the game thread. They share its
   priority; keep the main loop sleeping in `gspWaitForVBlank()` as in the example.
 * **Clock.** Like the Wii, the 3DS keeps the *user's local time*, not UTC. Wiistero corrects its clock from the HTTP `Date`
-  header of the relay connection (`ClockConfig::syncFromRelays`, default on), which Nostr needs.
+  header of the relay connection (`ClockConfig::syncFromRelays`, default on), which Nostr needs. The correction was
+  seen working with an emulated clock about 18 000 s off; `wiistero::unixTime()` returns the corrected time.
 * **Wi-Fi.** `socInit()` succeeds without a connection; `connectTcp` then fails with a normal error. Check Wi-Fi state with
   `acInit()`/`acWaitInternetConnection()` in your game if you want a nicer message.
 * **Storage.** Persist the identity with `identityPath = "sdmc:/…/identity.key"`; the same file imports into a browser

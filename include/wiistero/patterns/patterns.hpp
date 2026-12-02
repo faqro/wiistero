@@ -270,6 +270,8 @@ public:
         : client_(client), roomId_(std::move(roomId)), setup_(std::move(setup)) {}
 
     bool join() {
+        // The relay list configured on the client belongs to its current strategy: remember it for switching back.
+        relayUrls.emplace(client_.config().strategy, client_.config().relay.urls);
         room_ = std::make_shared<Room>(client_);
         attach();
         if (!room_->join(roomId_)) return false;
@@ -281,7 +283,8 @@ public:
         if (switchPending_) {
             switchPending_ = false;
             strategy_ = strategy_ == SignalingStrategy::Nostr ? SignalingStrategy::MQTT : SignalingStrategy::Nostr;
-            client_.setStrategy(strategy_);
+            auto urls = relayUrls.find(strategy_);
+            client_.setStrategy(strategy_, urls != relayUrls.end() ? urls->second : std::vector<std::string>());
             room_->leave();
             room_ = std::make_shared<Room>(client_);
             attach();
@@ -294,6 +297,9 @@ public:
     Room& room() { return *room_; }
     SignalingStrategy strategy() const { return strategy_; }
     std::function<void(SignalingStrategy)> onSwitch;
+    /// Relay URLs per strategy (Nostr relays / MQTT brokers); a missing or empty entry means the defaults. The URLs
+    /// the client was configured with are recorded for its starting strategy by join().
+    std::map<SignalingStrategy, std::vector<std::string>> relayUrls;
 
 private:
     void attach() {
