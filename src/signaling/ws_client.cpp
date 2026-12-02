@@ -17,6 +17,7 @@
 
 #include "crypto/crypto.hpp"
 #include "platform/platform.hpp"
+#include "utils/detached_thread.hpp"
 #include "utils/util.hpp"
 #include "wiistero/log.hpp"
 
@@ -284,7 +285,7 @@ void WsClient::connect() {
     auto job = impl_->job;
     std::string host = parsed_.host;
     uint16_t port = parsed_.port;
-    std::thread([job, host, port]() {
+    wiistero_thread::DetachedThread connector([job, host, port]() {
         intptr_t s = -1;
         std::string err;
         bool ok = platform::connectTcp(host, port, kConnectTimeoutMs, s, err);
@@ -295,7 +296,8 @@ void WsClient::connect() {
         job->error = err;
         job->sock = s;
         job->status = ok ? 1 : 2;
-    }).detach();
+    });
+    connector.detach();
 }
 
 void WsClient::close() {
@@ -441,16 +443,19 @@ void WsClient::poll() {
                 return;
             }
             std::string accept;
+            std::string dateHeader;
             size_t pos = 0;
             while ((pos = head.find("\r\n", pos)) != std::string::npos) {
                 pos += 2;
                 size_t eol = head.find("\r\n", pos);
                 std::string line = head.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
                 size_t c = line.find(':');
-                if (c != std::string::npos && lower(line.substr(0, c)) == "sec-websocket-accept") {
-                    size_t a = line.find_first_not_of(" \t", c + 1);
-                    accept = a == std::string::npos ? "" : line.substr(a);
-                }
+                if (c == std::string::npos) continue;
+                std::string name = lower(line.substr(0, c));
+                size_t a = line.find_first_not_of(" \t", c + 1);
+                std::string value = a == std::string::npos ? "" : line.substr(a);
+                if (name == "sec-websocket-accept") accept = value;
+                else if (name == "date") dateHeader = value;
             }
             std::string magic = I.wsKey + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
             uint8_t digest[20];
@@ -459,6 +464,10 @@ void WsClient::poll() {
                 failWith("bad Sec-WebSocket-Accept");
                 return;
             }
+            // The console clock may be wrong (the Wii stores local time, not UTC): use the server's Date header.
+            int64_t serverTime = 0;
+            if (!dateHeader.empty() && util::parseHttpDate(dateHeader, serverTime) && util::learnClockFromServer(serverTime))
+                WLOG_INFO("clock corrected by %lld s from %s", static_cast<long long>(util::clockOffset()), urlString_.c_str());
             I.httpBuf.clear();
             I.rxBuf.assign(trailing.begin(), trailing.end());
             state_ = State::Open;

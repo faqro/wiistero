@@ -15,6 +15,9 @@ const unhex = h => Uint8Array.from(Buffer.from(h, 'hex'))
 
 const tlsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/tls')
 
+/** Interface the relays listen on. The hardware tests set WIISTERO_RELAY_HOST=0.0.0.0 so a console can reach them. */
+const bindHost = process.env.WIISTERO_RELAY_HOST || '127.0.0.1'
+
 /** Starts a relay; with `tls: true` it also listens on a wss:// port using the test certificate. */
 export const startNostrRelay = async (port = 0, { tls = false } = {}) => {
   const http = createServer()
@@ -59,7 +62,7 @@ export const startNostrRelay = async (port = 0, { tls = false } = {}) => {
           return
         }
         stats.events++
-        if (process.env.DEBUG_RELAY) console.log('   [relay] EVENT kind=' + ev.kind + ' topic=' + ev.tags[0][1].slice(0, 8) + ' content=' + ev.content.slice(0, 100))
+        if (process.env.DEBUG_RELAY) console.log('   [relay] EVENT kind=' + ev.kind + ' topic=' + ev.tags[0][1].slice(0, 8) + ' age=' + (Math.floor(Date.now() / 1000) - ev.created_at) + 's content=' + ev.content.slice(0, 100))
         ws.send(JSON.stringify(['OK', ev.id, true, '']))
         for (const [client, map] of subs)
           for (const [subId, filter] of map)
@@ -69,8 +72,10 @@ export const startNostrRelay = async (port = 0, { tls = false } = {}) => {
     ws.on('close', () => subs.delete(ws))
   }
   wsServers.forEach(w => w.on('connection', onConnection))
-  await new Promise(r => http.listen(port, '127.0.0.1', r))
-  if (httpsServer) await new Promise(r => httpsServer.listen(0, '127.0.0.1', r))
+  // Real relays (nginx, Cloudflare, ...) send a Date header on the upgrade response; Wiistero learns the clock from it.
+  wsServers.forEach(w => w.on('headers', headers => headers.push('Date: ' + new Date().toUTCString())))
+  await new Promise(r => http.listen(port, bindHost, r))
+  if (httpsServer) await new Promise(r => httpsServer.listen(0, bindHost, r))
   return {
     url: `ws://127.0.0.1:${http.address().port}`,
     port: http.address().port,
@@ -92,6 +97,7 @@ export const startMqttBroker = async () => {
   const wss = new WebSocketServer({ server: http, handleProtocols: protocols => (protocols.has('mqtt') ? 'mqtt' : false) })
   const clients = new Set()
   const stats = { publishes: 0, connects: 0 }
+  wss.on('headers', headers => headers.push('Date: ' + new Date().toUTCString()))
 
   wss.on('connection', ws => {
     const c = { ws, topics: new Set(), buf: Buffer.alloc(0) }
@@ -99,6 +105,7 @@ export const startMqttBroker = async () => {
     const send = (header, body) => ws.send(Buffer.concat([Buffer.from([header]), encodeLen(body.length), body]))
     const handle = (header, body) => {
       const type = header >> 4
+      if (process.env.DEBUG_RELAY) console.log(`   [mqtt] packet type=${type} header=0x${header.toString(16)} len=${body.length}`)
       if (type === 1) { // CONNECT
         stats.connects++
         const nameLen = body.readUInt16BE(0)
@@ -158,9 +165,13 @@ export const startMqttBroker = async () => {
         handle(header, body)
       }
     })
-    ws.on('close', () => clients.delete(c))
+    ws.on('close', (code, reason) => {
+      clients.delete(c)
+      if (process.env.DEBUG_RELAY) console.log(`   [mqtt] client closed code=${code} reason=${reason}`)
+    })
+    ws.on('error', e => { if (process.env.DEBUG_RELAY) console.log('   [mqtt] websocket error: ' + e.message) })
   })
-  await new Promise(r => http.listen(0, '127.0.0.1', r))
+  await new Promise(r => http.listen(0, bindHost, r))
   const port = http.address().port
   return { url: `ws://127.0.0.1:${port}/mqtt`, stats, close: () => { wss.close(); http.close() } }
 }

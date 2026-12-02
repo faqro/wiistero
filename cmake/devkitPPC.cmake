@@ -26,8 +26,11 @@ set(CMAKE_AR           ${DEVKITPPC}/bin/powerpc-eabi-gcc-ar${CMAKE_EXECUTABLE_SU
 set(CMAKE_RANLIB       ${DEVKITPPC}/bin/powerpc-eabi-gcc-ranlib${CMAKE_EXECUTABLE_SUFFIX} CACHE FILEPATH "")
 
 set(WII_ARCH_FLAGS "-DGEKKO -mrvl -mcpu=750 -meabi -mhard-float")
-set(CMAKE_C_FLAGS_INIT   "${WII_ARCH_FLAGS} -ffunction-sections -fdata-sections")
-set(CMAKE_CXX_FLAGS_INIT "${WII_ARCH_FLAGS} -ffunction-sections -fdata-sections")
+# cmake/wii-compat adds the few POSIX headers libogc lacks (sys/uio.h, ifaddrs.h) for libjuice/usrsctp.
+set(WII_COMPAT_DIR ${CMAKE_CURRENT_LIST_DIR}/wii-compat)
+set(WII_COMPAT_FLAGS "-isystem ${WII_COMPAT_DIR} -D_DEFAULT_SOURCE")
+set(CMAKE_C_FLAGS_INIT   "${WII_ARCH_FLAGS} ${WII_COMPAT_FLAGS} -ffunction-sections -fdata-sections")
+set(CMAKE_CXX_FLAGS_INIT "${WII_ARCH_FLAGS} ${WII_COMPAT_FLAGS} -ffunction-sections -fdata-sections")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-mrvl -mcpu=750 -meabi -mhard-float -Wl,--gc-sections")
 
 set(CMAKE_FIND_ROOT_PATH ${DEVKITPPC} ${DEVKITPRO}/libogc ${DEVKITPRO}/portlibs/ppc ${DEVKITPRO}/portlibs/wii)

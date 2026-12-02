@@ -10,9 +10,17 @@
 | Both offer directions, trickle and non-trickle ICE, password rooms | same, `--both-directions` |
 | Nostr **and** MQTT over local relays, and over the real public relays/brokers with TLS verification | same, `--public` |
 | Wrong password, malformed signaling, relay restart/rejoin, room-full both ways, TLS trust/untrusted, ordered floods, abrupt disconnect | `tests/interop/run-robustness.mjs` |
+| The same interop scenario with the **Wii (PowerPC) build** as the peer, run in the Dolphin emulator: Nostr and MQTT, trickle/non-trickle, password rooms, both directions, public relays over `wss://` | `tests/hardware/run-hardware.mjs` (see [../wii.md](../wii.md)); on real hardware: [../hardware-testing.md](../hardware-testing.md) |
 
 The Trystero side runs on Google's libwebrtc (`@roamhq/wrtc`, the engine inside Chromium), the Wiistero side on
 libdatachannel + mbedTLS.
+
+## Differences from Trystero you can observe
+
+* **Wall clock.** Nostr events are timestamped, and peers subscribe with `since: now`. Wiistero uses a corrected clock
+  (`ClockConfig`, learned from relays' HTTP `Date` header by default) because the Wii's clock holds local time rather
+  than UTC. On a correctly configured PC the correction is 0 and nothing changes on the wire.
+* `message-queue-full` (above) and the `ResourceLimits` caps are Wiistero limits, not protocol constants.
 
 ## Supported Trystero features
 

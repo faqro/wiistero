@@ -46,6 +46,31 @@ TEST(base64url_canonical) {
     CHECK(!util::fromBase64Url("A", b));
 }
 
+TEST(http_date_parsing_and_clock_learning) {
+    int64_t t = 0;
+    CHECK(util::parseHttpDate("Tue, 15 Nov 1994 08:12:31 GMT", t));
+    CHECK_EQ(t, int64_t(784887151));
+    CHECK(util::parseHttpDate("Thu, 01 Jan 1970 00:00:00 GMT", t));
+    CHECK_EQ(t, int64_t(0));
+    CHECK(util::parseHttpDate("Sat, 29 Feb 2020 23:59:59 GMT", t)); // leap day
+    CHECK_EQ(t, int64_t(1583020799));
+    CHECK(!util::parseHttpDate("not a date", t));
+    CHECK(!util::parseHttpDate("Tue, 15 Foo 1994 08:12:31 GMT", t));
+
+    // A console that stores local time (here 5 h behind UTC) is corrected from the server's Date.
+    util::setClockOffset(0, false);
+    int64_t server = util::systemUnixSeconds() + 5 * 3600;
+    CHECK(util::learnClockFromServer(server));
+    CHECK(std::llabs(util::clockOffset() - 5 * 3600) <= 1);
+    CHECK(std::llabs(util::unixSeconds() - server) <= 1);
+    CHECK(!util::learnClockFromServer(server + 1)); // 1 s of jitter is ignored
+    CHECK(!util::learnClockFromServer(1000));       // implausible dates are rejected
+    util::setClockOffset(123, true);                // an explicit offset pins the correction
+    CHECK(!util::learnClockFromServer(util::systemUnixSeconds() + 9999));
+    CHECK_EQ(util::clockOffset(), int64_t(123));
+    util::setClockOffset(0, false);
+}
+
 namespace {
 // Two ActionWire instances joined back to back with a bounded "send buffer".
 struct Link : protocol::WireTransport {

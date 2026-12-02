@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Wiistero hardware test: browser peer (Trystero 0.27.0)</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; max-width: 760px; margin: 1.5rem auto; padding: 0 1rem; }
+    input, select, button { font: inherit; padding: .3rem .5rem; margin: 0 .2rem .4rem 0; }
+    #log { border: 1px solid #ccc; height: 320px; overflow: auto; padding: .5rem; white-space: pre-wrap; font: 12px ui-monospace, monospace; }
+    fieldset { margin-bottom: .8rem; }
+  </style>
+</head>
+<body>
+  <h1>Browser peer for the Wii hardware test</h1>
+  <p>Served by <code>tests/hardware/run-hardware.mjs --manual</code>. The unmodified <b>Trystero 0.27.0</b> library is loaded from
+     esm.sh. Open it through the URL the orchestrator printed (plain <code>http://</code>; browsers block <code>ws://</code> relays from
+     <code>https://</code> pages).</p>
+  <fieldset><legend>Room</legend>
+    app <input id="app" size="18"> room <input id="room" size="10">
+    <select id="strategy"><option>nostr</option><option>mqtt</option></select>
+    relay <input id="relay" size="26" placeholder="(empty = public relays)">
+    <br>password <input id="password" size="14"> <label><input type="checkbox" id="trickle"> trickle ICE</label>
+    <br>TURN <input id="turnUrl" size="26" placeholder="turn:host:3478"> user <input id="turnUser" size="8"> pass <input id="turnPass" size="8">
+    <label><input type="checkbox" id="relayOnly"> relay-only</label>
+    <br><button id="join">Join</button> <button id="leave" disabled>Leave</button>
+  </fieldset>
+  <fieldset><legend>Talk to the Wii</legend>
+    <button class="act" data-a="text" disabled>text</button>
+    <button class="act" data-a="json" disabled>JSON</button>
+    <button class="act" data-a="bin" disabled>1 KB binary</button>
+    <button class="act" data-a="blob" disabled>300 KB blob</button>
+    <button class="act" data-a="ping" disabled>ping</button>
+    <button class="act" data-a="rpc" disabled>request</button>
+    <button class="act" data-a="wiiblob" disabled>ask Wii for 200 KB</button>
+    <button class="act" data-a="wiireq" disabled>ask Wii to request</button>
+    <button class="act" data-a="wiiping" disabled>ask Wii to ping</button>
+    <button class="act" data-a="wiileave" disabled>ask Wii to leave</button>
+  </fieldset>
+  <div id="log"></div>
+  <script type="module">
+    const $ = id => document.getElementById(id)
+    const q = new URLSearchParams(location.search)
+    $('app').value = q.get('app') || 'wiistero-hwtest'
+    $('room').value = q.get('room') || 'hwtest'
+    $('strategy').value = q.get('strategy') || 'nostr'
+    $('relay').value = q.get('relay') || ''
+    $('turnUrl').value = q.get('turnUrl') || ''
+    $('turnUser').value = q.get('turnUser') || ''
+    $('turnPass').value = q.get('turnPass') || ''
+    const log = t => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${t}\n`; $('log').scrollTop = 1e9 }
+    let room, A = {}, wii = null
+
+    const enable = on => { document.querySelectorAll('.act').forEach(b => { b.disabled = !on || !wii }); $('leave').disabled = !on; $('join').disabled = on }
+
+    $('join').onclick = async () => {
+      const strategy = $('strategy').value
+      const { joinRoom } = strategy === 'nostr'
+        ? await import('https://esm.sh/trystero@0.27.0')
+        : await import('https://esm.sh/@trystero-p2p/mqtt@0.27.0')
+      const cfg = { appId: $('app').value, trickleIce: $('trickle').checked }
+      if ($('password').value) cfg.password = $('password').value
+      if ($('relay').value) cfg.relayConfig = { urls: [$('relay').value], warnOnRelayFailure: false }
+      if ($('turnUrl').value) {
+        cfg.turnConfig = [{ urls: $('turnUrl').value, username: $('turnUser').value, credential: $('turnPass').value }]
+        if ($('relayOnly').checked) cfg.rtcConfig = { iceTransportPolicy: 'relay' }
+      }
+      room = joinRoom(cfg, $('room').value)
+      const self = await room.getSelf()
+      log(`joined as ${self.peerId} (user ${self.userId})`)
+      room.onPeerJoin(p => { wii = p.peerId; log(`+ peer ${p.peerId} (user ${p.userId})`); enable(true) })
+      room.onPeerLeave(p => { log(`- peer ${p.peerId} left`); if (wii === p.peerId) wii = null; enable(true) })
+      room.onError(e => log(`! ${e.code}: ${e.message}`))
+      A.echo = room.makeAction('echo'); A.greet = room.makeAction('greet'); A.blobIn = room.makeAction('blob-in')
+      A.blobOut = room.makeAction('blob-out'); A.cmd = room.makeAction('cmd')
+      A.rpc = room.makeAction('rpc', { kind: 'request' }); A.jsRpc = room.makeAction('js-rpc', { kind: 'request' })
+      A.echo.onMessage((d, c) => log(`echo from Wii: ${d instanceof Uint8Array ? d.byteLength + ' bytes' : JSON.stringify(d)}${c.metadata ? ' meta=' + JSON.stringify(c.metadata) : ''}`))
+      A.greet.onMessage(d => log(`greet from Wii: ${JSON.stringify(d)}`))
+      A.blobOut.onMessage(d => log(`Wii blob received: ${d.byteLength} bytes, first bytes ${[...d.slice(0, 4)]}`))
+      A.jsRpc.onRequest(async d => { log(`Wii request: ${JSON.stringify(d)}`); return { got: d, via: 'browser' } })
+      enable(true)
+    }
+    $('leave').onclick = async () => { await room?.leave(); room = null; wii = null; log('left'); enable(false); $('join').disabled = false }
+
+    const run = {
+      text: () => A.echo.send('héllo wörld 日本語', { target: wii }),
+      json: () => A.echo.send({ a: 1, b: [true, null, 'x'] }, { target: wii }),
+      bin: () => A.echo.send(Uint8Array.from({ length: 1024 }, (_, i) => i & 255), { target: wii }),
+      blob: () => A.blobIn.send(Uint8Array.from({ length: 300000 }, (_, i) => (i * 31 + 7) & 255), { target: wii }),
+      ping: async () => log(`ping ${await room.ping(wii)} ms`),
+      rpc: async () => log(`response: ${JSON.stringify(await A.rpc.request({ ask: 'hi' }, { target: wii, timeoutMs: 15000 }))}`),
+      wiiblob: () => A.cmd.send('blob', { target: wii }),
+      wiireq: () => A.cmd.send('request', { target: wii }),
+      wiiping: () => A.cmd.send('ping', { target: wii }),
+      wiileave: () => A.cmd.send('leave', { target: wii })
+    }
+    document.querySelectorAll('.act').forEach(b => { b.onclick = () => run[b.dataset.a]().catch(e => log(`! ${e.message}`)) })
+  </script>
+</body>
+</html>

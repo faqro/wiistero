@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const exeName = process.platform === 'win32' ? 'wiistero_interop_peer.exe' : 'wiistero_interop_peer'
 export const peerExe = process.env.WIISTERO_PEER || path.resolve(here, '../../build/tests/interop', exeName)
-if (!existsSync(peerExe)) { console.error('missing peer executable: ' + peerExe); process.exit(2) }
 
 export const args = process.argv.slice(2)
 export const debug = args.includes('--debug')
@@ -30,6 +29,7 @@ export const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Starts the Wiistero test peer and exposes its stdout protocol lines. */
 export const spawnPeer = (opts) => {
+  if (!existsSync(peerExe)) { console.error('missing peer executable: ' + peerExe); process.exit(2) }
   const argv = ['--app', opts.appId, '--room', opts.roomId, '--strategy', opts.strategy,
     '--trickle', opts.trickle === false ? '0' : '1', '--timeout', String(opts.timeout ?? 120)]
   if (opts.relay) argv.push('--relay', opts.relay)

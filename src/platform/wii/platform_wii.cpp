@@ -1,12 +1,11 @@
 // Nintendo Wii platform layer (devkitPPC + libogc).
 //
-// STATUS: written against the libogc networking API but NOT compiled or run in this repository's CI
-// (no devkitPPC toolchain was available when it was written). Treat it as the porting starting point
-// described in docs/wii.md.
+// STATUS: builds with devkitPPC and runs in the Dolphin emulator (see docs/wii.md); not yet run on real hardware.
 #include <gccore.h>
 #include <network.h>
 #include <ogc/es.h>
 #include <ogc/lwp_watchdog.h>
+#include <sys/filio.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -15,7 +14,32 @@
 #include <mutex>
 #include <thread>
 
+#include <mbedtls/platform_time.h>
+#include <psa/crypto.h>
+
+#include "crypto/crypto.hpp"
 #include "platform/platform.hpp"
+#include "utils/detached_thread.hpp"
+
+#ifdef WIISTERO_HAVE_LIBDATACHANNEL
+extern "C" void wiistero_wii_compat_set_random(void (*fn)(void*, size_t));
+#endif
+extern "C" void wiistero_wii_posix_init(void);
+// libogc registers the "soc:" device behind POSIX socket()/bind()/poll() (used by libjuice and usrsctp) here; it is
+// not declared in any header.
+extern "C" int socInit(void);
+extern "C" int socExit(void);
+
+// Monotonic millisecond clock for mbedTLS (MBEDTLS_PLATFORM_MS_TIME_ALT, see cmake/wiistero_mbedtls_config_wii.h).
+extern "C" mbedtls_ms_time_t mbedtls_ms_time(void) { return static_cast<mbedtls_ms_time_t>(ticks_to_millisecs(gettime())); }
+
+// PSA Crypto's random source (MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG): Wiistero's CSPRNG.
+extern "C" psa_status_t mbedtls_psa_external_get_random(mbedtls_psa_external_random_context_t*, uint8_t* output,
+                                                        size_t outputSize, size_t* outputLength) {
+    wiistero::crypto::randomBytes(output, outputSize);
+    *outputLength = outputSize;
+    return PSA_SUCCESS;
+}
 
 namespace wiistero {
 namespace platform {
@@ -41,14 +65,20 @@ uint64_t mixIn(uint64_t h, uint64_t v) {
 
 bool networkInit() {
     std::lock_guard<std::mutex> lock(gNetMutex);
+    wiistero_wii_posix_init(); // pulls in the std::thread::detach() support from compat/wii_posix.c
+#ifdef WIISTERO_HAVE_LIBDATACHANNEL
+    // usrsctp's random numbers come from Wiistero's CSPRNG (see src/platform/wii/compat/wii_compat.c)
+    wiistero_wii_compat_set_random([](void* buf, size_t len) { crypto::randomBytes(static_cast<uint8_t*>(buf), len); });
+#endif
     if (gNetRefs++ == 0) {
         gNetState = 1;
         // net_init() blocks until the IOS network stack is configured (can take many seconds), so it
         // runs on a helper thread; connectTcp() waits for it, keeping Client::initialize() non-blocking.
-        std::thread([] {
+        wiistero_thread::DetachedThread netThread([] {
             for (int attempt = 0; attempt < 10; attempt++) {
                 s32 rc = net_init();
                 if (rc == 0) {
+                    socInit(); // POSIX socket layer; the net_* API used by the signaling client does not need it
                     gNetState = 2;
                     return;
                 }
@@ -56,14 +86,17 @@ bool networkInit() {
                 usleep(500 * 1000);
             }
             gNetState = 3;
-        }).detach();
+        });
+        netThread.detach();
     }
     return true;
 }
 
 void networkShutdown() {
     std::lock_guard<std::mutex> lock(gNetMutex);
+    wiistero_thread::reapFinished();
     if (gNetRefs > 0 && --gNetRefs == 0) {
+        socExit();
         net_deinit();
         gNetState = 0;
     }
@@ -106,8 +139,12 @@ bool connectTcp(const std::string& host, uint16_t port, uint32_t timeoutMs, intp
         return false;
     }
     // Switch to non-blocking mode for the polling I/O in WsClient.
-    u32 flags = net_fcntl(s, F_GETFL, 0);
-    net_fcntl(s, F_SETFL, flags | IOS_O_NONBLOCK);
+    u32 nonBlocking = 1;
+    if (net_ioctl(s, FIONBIO, &nonBlocking) < 0) {
+        net_close(s);
+        error = "could not switch socket to non-blocking mode";
+        return false;
+    }
     sock = static_cast<intptr_t>(s);
     return true;
 }

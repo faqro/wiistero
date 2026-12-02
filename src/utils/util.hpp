@@ -24,8 +24,22 @@ inline std::string toString(const uint8_t* d, size_t n) { return std::string(rei
 
 /// Monotonic milliseconds.
 uint64_t nowMs();
-/// Unix time in seconds.
+/// Milliseconds from `then` to `now`, or 0 if `then` is later. A `now` captured at the start of a poll can be a
+/// few milliseconds older than a timestamp stamped during that same poll, and an unsigned subtraction would wrap.
+inline uint64_t elapsedMs(uint64_t now, uint64_t then) { return now > then ? now - then : 0; }
+/// Unix time in seconds, with the clock correction applied (see setClockOffset / learnClockFromServer).
 int64_t unixSeconds();
+/// The uncorrected system clock. On the Wii this is the console's LOCAL time: the console has no timezone.
+int64_t systemUnixSeconds();
+/// Seconds added to the system clock by unixSeconds().
+int64_t clockOffset();
+/// Sets the correction. `pinned` stops learnClockFromServer() from changing it (a user-supplied offset wins).
+void setClockOffset(int64_t seconds, bool pinned);
+/// Learns the correction from a server's idea of "now" (an HTTP Date header). Ignored when pinned or implausible
+/// (before 2023 or after 2100). Returns true when the correction changed.
+bool learnClockFromServer(int64_t serverUnixSeconds);
+/// Parses an HTTP-date such as "Tue, 15 Nov 1994 08:12:31 GMT" (IMF-fixdate).
+bool parseHttpDate(std::string_view s, int64_t& unixSeconds);
 
 /// Random base62 identifier of `n` characters (Trystero's genId).
 std::string genId(size_t n);

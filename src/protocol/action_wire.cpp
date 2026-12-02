@@ -753,7 +753,7 @@ void ActionWire::tick() {
     // Offer timeouts (sender side).
     for (auto& pr : I.tx) {
         for (auto it = pr.second.bulks.begin(); it != pr.second.bulks.end();) {
-            if (it->second.state == Impl::BulkOut::Offering && now - it->second.lastSeen > kTransferTimeoutMs) {
+            if (it->second.state == Impl::BulkOut::Offering && util::elapsedMs(now, it->second.lastSeen) > kTransferTimeoutMs) {
                 it->second.group->finishOne(Status::failure(ErrorKind::Timeout, "action offer timed out"));
                 it = pr.second.bulks.erase(it);
             } else {
@@ -765,7 +765,7 @@ void ActionWire::tick() {
     std::vector<std::pair<std::string, uint32_t>> expired;
     for (auto& pr : I.rx)
         for (auto& br : pr.second.bulk)
-            if (br.second.state != Impl::RxBulk::Buffered && now - br.second.lastSeen > kTransferTimeoutMs)
+            if (br.second.state != Impl::RxBulk::Buffered && util::elapsedMs(now, br.second.lastSeen) > kTransferTimeoutMs)
                 expired.emplace_back(pr.first, br.first);
     for (auto& e : expired) {
         auto pit = I.rx.find(e.first);
@@ -778,7 +778,7 @@ void ActionWire::tick() {
     // Pre-listener TTL sweep.
     for (auto pit = I.preListener.begin(); pit != I.preListener.end();) {
         for (auto tit = pit->second.begin(); tit != pit->second.end();) {
-            while (!tit->second.empty() && now - tit->second.front().at > kPreListenerTtlMs) tit->second.pop_front();
+            while (!tit->second.empty() && util::elapsedMs(now, tit->second.front().at) > kPreListenerTtlMs) tit->second.pop_front();
             tit = tit->second.empty() ? pit->second.erase(tit) : std::next(tit);
         }
         pit = pit->second.empty() ? I.preListener.erase(pit) : std::next(pit);

@@ -134,7 +134,7 @@ PeerHeartbeat(PingFn ping, NowFn now, Options options = Options()) : ping_(std::
         }
         std::vector<std::string> stale;
         for (auto& kv : lastSeen_)
-            if (now - kv.second > opt_.staleMs) stale.push_back(kv.first);
+            if (now > kv.second && now - kv.second > opt_.staleMs) stale.push_back(kv.first); // lastSeen may be newer than `now`
         for (auto& id : stale) {
             lastSeen_.erase(id);
             if (onStale) onStale(id);

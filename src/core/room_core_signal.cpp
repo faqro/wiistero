@@ -422,7 +422,7 @@ void RoomCore::reportDecryptErr(const std::string& peerId, const std::string& st
     std::string key = peerId + ":" + stage;
     uint64_t now = engine_.nowMs();
     auto it = recent.find(key);
-    if (it != recent.end() && now - it->second < 60000) return;
+    if (it != recent.end() && util::elapsedMs(now, it->second) < 60000) return;
     if (recent.size() > 512) recent.clear();
     recent[key] = now;
     emitError("decrypt-failed", "failed to decrypt " + stage + " (incorrect password or corrupted signal)", peerId);
@@ -432,6 +432,7 @@ std::shared_ptr<webrtc::Peer> RoomCore::createPeer(bool initiator, const std::st
     webrtc::PeerOptions o;
     o.rtc.iceServers = webrtc::resolveIceServers(cfg_.ice);
     o.rtc.relayOnly = cfg_.ice.relayOnly;
+    o.rtc.verboseLogging = cfg_.ice.verboseLogging;
     o.trickleIce = cfg_.trickleIce;
     o.iceTimeoutMs = cfg_.ice.gatheringTimeoutMs;
     o.expectsTurn = hasUrlScheme(o.rtc.iceServers, "turn:", "turns:");

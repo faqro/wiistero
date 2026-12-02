@@ -3,6 +3,8 @@ name: ci
 on:
   push:
   pull_request:
+  release:
+    types: [published]
 
 jobs:
   desktop:
@@ -30,18 +32,35 @@ jobs:
           node run-robustness.mjs --max-seconds 900
         env:
           WIISTERO_PEER: ${{ github.workspace }}/build/tests/interop/${{ matrix.os == 'windows-latest' && 'Release/wiistero_interop_peer.exe' || 'wiistero_interop_peer' }}
+      - name: Hardware-test workflow rehearsal (desktop agent)
+        working-directory: tests/hardware
+        run: node rehearse.mjs --quick --max-seconds 600
+        env:
+          WIISTERO_AGENT: ${{ github.workspace }}/build/tests/hardware/${{ matrix.os == 'windows-latest' && 'Release/wiistero_hwtest_agent.exe' || 'wiistero_hwtest_agent' }}
 
   wii:
-    # Compiles the portable core (protocol, crypto, signaling, room logic, Wii platform layer) for the Wii.
-    # The WebRTC engine (libdatachannel -> libjuice/usrsctp) has not been ported to libogc yet, so it is
-    # excluded here (docs/wii.md). Not yet verified to pass; allowed to fail without failing the run.
+    # Builds the complete library for the Wii, WebRTC engine included (libdatachannel + libjuice + usrsctp +
+    # mbedTLS on libogc), plus the example and the hardware test app. The image is pinned to the devkitPPC release the
+    # port was developed and verified against (16.2.0); bump it deliberately.
+    # The resulting SD card layout is published as an artifact for the hardware tests (docs/hardware-testing.md).
     runs-on: ubuntu-latest
-    continue-on-error: true
-    container: devkitpro/devkitppc:latest
+    container: devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: Configure
+        run: |
           cmake -S . -B build-wii -DCMAKE_TOOLCHAIN_FILE=cmake/WiiToolchain.cmake \
-                -DWIISTERO_BUILD_WEBRTC=OFF -DWIISTERO_BUILD_TESTS=OFF \
-                -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF
-          cmake --build build-wii -j
+                -DWIISTERO_BUILD_TESTS=OFF -DWIISTERO_BUILD_TOOLS=OFF \
+                -DWIISTERO_BUILD_EXAMPLES=ON -DWIISTERO_BUILD_HARDWARE_TEST=ON
+      - name: Build
+        run: cmake --build build-wii -j
+      - name: Package the SD card layout
+        run: |
+          mkdir -p sd/apps/wiistero-hwtest sd/wiistero
+          cp -r tests/hardware/sd-template/. sd/
+          cp build-wii/tests/hardware/boot.dol sd/apps/wiistero-hwtest/boot.dol
+          curl -fsSL -o sd/wiistero/cacert.pem https://curl.se/ca/cacert.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiistero-hwtest-wii
+          path: sd

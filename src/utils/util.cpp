@@ -1,7 +1,13 @@
 #include "util.hpp"
 
+#include <atomic>
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "crypto/crypto.hpp"
 
@@ -95,9 +101,63 @@ uint64_t nowMs() {
     return static_cast<uint64_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-int64_t unixSeconds() {
+namespace {
+// 32-bit: the Wii's CPU has no 64-bit atomics. Offsets are far smaller than 68 years.
+std::atomic<int32_t> gClockOffset{0};
+std::atomic<bool> gClockPinned{false};
+
+// Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm).
+int64_t daysFromCivil(int64_t y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + static_cast<int64_t>(doe) - 719468;
+}
+} // namespace
+
+int64_t systemUnixSeconds() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
+}
+
+int64_t unixSeconds() { return systemUnixSeconds() + gClockOffset.load(); }
+
+int64_t clockOffset() { return gClockOffset.load(); }
+
+void setClockOffset(int64_t seconds, bool pinned) {
+    gClockOffset = static_cast<int32_t>(std::max<int64_t>(INT32_MIN, std::min<int64_t>(INT32_MAX, seconds)));
+    gClockPinned = pinned;
+}
+
+bool learnClockFromServer(int64_t serverUnixSeconds) {
+    if (gClockPinned.load()) return false;
+    if (serverUnixSeconds < 1700000000 || serverUnixSeconds > 4102444800) return false;
+    int64_t offset = serverUnixSeconds - systemUnixSeconds();
+    if (offset > INT32_MAX || offset < INT32_MIN) return false;
+    // The Date header has 1 s resolution and arrives after the network round trip: ignore jitter.
+    int64_t current = gClockOffset.load();
+    if (offset - current > -2 && offset - current < 2) return false;
+    gClockOffset = static_cast<int32_t>(offset);
+    return true;
+}
+
+bool parseHttpDate(std::string_view s, int64_t& out) {
+    // "Tue, 15 Nov 1994 08:12:31 GMT"
+    static const char* months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    size_t comma = s.find(',');
+    if (comma == std::string_view::npos) return false;
+    std::string rest(s.substr(comma + 1));
+    char mon[4] = {0};
+    int day = 0, year = 0, hh = 0, mm = 0, ss = 0;
+    if (std::sscanf(rest.c_str(), " %d %3s %d %d:%d:%d", &day, mon, &year, &hh, &mm, &ss) != 6) return false;
+    int month = 0;
+    for (int i = 0; i < 12; i++)
+        if (std::strcmp(mon, months[i]) == 0) month = i + 1;
+    if (month == 0 || day < 1 || day > 31 || hh > 23 || mm > 59 || ss > 60 || year < 1970) return false;
+    out = daysFromCivil(year, static_cast<unsigned>(month), static_cast<unsigned>(day)) * 86400 + hh * 3600 + mm * 60 + ss;
+    return true;
 }
 
 std::string genId(size_t n) {

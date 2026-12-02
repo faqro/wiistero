@@ -39,6 +39,9 @@ struct IceConfig {
     uint32_t gatheringTimeoutMs = 15000;
     /// Accepted for configuration parity with browsers (rtcConfig.iceCandidatePoolSize). No effect.
     uint32_t candidatePoolSize = 0;
+    /// Also forward libdatachannel/libjuice's per-packet diagnostics (ICE checks, DTLS, SCTP) to the log handler at
+    /// Debug level. Very chatty; for diagnosing connection problems. Takes effect at the first connection.
+    bool verboseLogging = false;
 };
 
 struct TlsConfig {
@@ -66,6 +69,16 @@ struct ResourceLimits {
     uint64_t maxReceiveBytes = 4ull * 1024 * 1024;
 };
 
+/// Wall-clock handling. Nostr events carry a creation time and peers subscribe with `since: now`, so a clock that
+/// is off by hours makes a peer invisible. The Wii stores LOCAL time (it has no timezone), so by default Wiistero
+/// learns the correction from the HTTP Date header of the relay connection.
+struct ClockConfig {
+    /// Seconds added to the system clock. Non-zero pins the correction and turns relay-based learning off.
+    int64_t offsetSeconds = 0;
+    /// Learn the correction from relay handshakes (ignored when offsetSeconds is non-zero).
+    bool syncFromRelays = true;
+};
+
 struct IdentityStorage {
     /// Persistent-identity hooks. If both are unset and `identityPath` is empty the identity is ephemeral.
     std::function<bool(std::string& userKey)> load;
@@ -82,6 +95,7 @@ struct WiisteroConfig {
     IceConfig ice;
     TlsConfig tls;
     ResourceLimits limits;
+    ClockConfig clock;
 
     /// Trystero's trickleIce option. Glimmerdeep uses false.
     bool trickleIce = true;

@@ -103,10 +103,10 @@ protected:
 
     void onPoll(uint64_t now) override {
         if (!connected_) return;
-        if (now - lastTx_ >= kKeepAliveSeconds * 500u) {
+        if (util::elapsedMs(now, lastTx_) >= kKeepAliveSeconds * 500u) {
             sendPacket(Bytes{0xC0, 0x00});
         }
-        if (now - lastRx_ > kKeepAliveSeconds * 1500u) {
+        if (util::elapsedMs(now, lastRx_) > kKeepAliveSeconds * 1500u) {
             warn("keepalive timeout");
             ws().close(); // triggers the reconnect path
         }

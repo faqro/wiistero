@@ -6,7 +6,7 @@ robustness suites pass on both. MSVC and macOS are untested.
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release        # fetches mbedTLS + libdatachannel
 cmake --build build -j
-ctest --test-dir build --output-on-failure                     # 22 unit tests, no network needed except one loopback test
+ctest --test-dir build --output-on-failure                     # 23 unit tests, no network needed except one loopback test
 ```
 
 ## Golden fixtures
@@ -45,6 +45,22 @@ Node has no WebRTC. The tests use Google's libwebrtc through `@roamhq/wrtc` (the
 negotiates eagerly and does not work with Trystero's offerer path; `selftest-trystero.mjs` checks the environment with
 two plain Trystero peers.)
 
+## Hardware tests (Wii)
+
+The same interop scenario (`tests/interop/scenario.mjs`) runs against a peer on a **console**, driven by an orchestrator on
+your PC (`tests/hardware/run-hardware.mjs`): the Wii app (`tests/hardware/wii_main.cpp`) connects *out* to the PC,
+receives session configs and streams the peer's protocol lines back, so the scenarios need no changes. Procedure,
+options and the release-gate checklist: [hardware-testing.md](hardware-testing.md).
+
+Three ways to run the agent: on a Wii, in the **Dolphin** emulator (the real PowerPC `boot.dol`; how it was verified,
+see [wii.md](wii.md)), and as a **desktop build** (`wiistero_hwtest_agent`) that CI runs to keep the orchestrator and
+agent protocol honest:
+
+```sh
+cd tests/hardware
+node rehearse.mjs --quick                        # desktop agent + orchestrator over loopback
+```
+
 ## Consumer import test
 
 ```sh
@@ -53,7 +69,8 @@ cmake -S tests/consumer -B build-consumer -DFETCHCONTENT_SOURCE_DIR_WIISTERO=$PW
 
 ## What is not covered
 
-Real Wii hardware, a real Wii toolchain build, and browsers other than libwebrtc-in-Node (a Chromium/Firefox page can be
-tested with `examples/browser-interoperability/index.html`).
+Real Wii **hardware** (the tooling is ready: [hardware-testing.md](hardware-testing.md)), and browsers other than
+libwebrtc-in-Node (`tests/hardware/browser.html`, served by `run-hardware.mjs --manual`, tests a real browser against the
+Wii or the desktop agent).
 
 `tests/fixtures/tls/` holds a self-signed **test-only** certificate and key for the `wss://` scenarios. They protect nothing.

@@ -3,6 +3,7 @@
 // Wiistero: Trystero 0.27.0 wire-compatible networking for Nintendo Wii homebrew (and desktop).
 #include "wiistero/action.hpp"
 #include "wiistero/client.hpp"
+#include "wiistero/clock.hpp"
 #include "wiistero/config.hpp"
 #include "wiistero/entropy.hpp"
 #include "wiistero/identity.hpp"

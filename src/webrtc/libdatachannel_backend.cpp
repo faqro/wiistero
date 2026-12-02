@@ -92,6 +92,20 @@ PcState mapIceState(rtc::PeerConnection::IceState s) {
 class DataChannelConnection : public RtcConnection {
 public:
     explicit DataChannelConnection(const RtcSettings& settings) {
+        // Route libdatachannel/libjuice diagnostics (ICE gathering, DTLS, SCTP) into Wiistero's logger.
+        static std::once_flag loggerOnce;
+        std::call_once(loggerOnce, [&settings] {
+            rtc::InitLogger(settings.verboseLogging ? rtc::LogLevel::Verbose : rtc::LogLevel::Debug,
+                            [](rtc::LogLevel level, std::string message) {
+                                switch (level) {
+                                case rtc::LogLevel::Fatal:
+                                case rtc::LogLevel::Error: WLOG_ERROR("[rtc] %s", message.c_str()); break;
+                                case rtc::LogLevel::Warning: WLOG_WARN("[rtc] %s", message.c_str()); break;
+                                case rtc::LogLevel::Info: WLOG_INFO("[rtc] %s", message.c_str()); break;
+                                default: WLOG_DEBUG("[rtc] %s", message.c_str()); break;
+                                }
+                            });
+        });
         rtc::Configuration cfg;
         for (const auto& s : settings.iceServers) {
             for (const auto& url : s.urls) {

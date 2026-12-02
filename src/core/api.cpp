@@ -8,7 +8,9 @@
 #include "crypto/crypto.hpp"
 #include "platform/platform.hpp"
 #include "protocol/trystero.hpp"
+#include "utils/detached_thread.hpp"
 #include "utils/util.hpp"
+#include "wiistero/clock.hpp"
 #include "wiistero/log.hpp"
 
 namespace wiistero {
@@ -33,6 +35,10 @@ bool writeFile(const std::string& path, const std::string& data) {
 std::string roomKey(const std::string& appId, const std::string& roomId) { return appId + "\n" + roomId; }
 } // namespace
 
+int64_t unixTime() { return util::unixSeconds(); }
+
+void setClockOffset(int64_t seconds) { util::setClockOffset(seconds, true); }
+
 // ------------------------------------------------------------------------ Client
 
 Client::Client(WiisteroConfig config) : config_(std::move(config)) {}
@@ -49,6 +55,9 @@ bool Client::initialize() {
         lastError_ = "network initialization failed";
         return false;
     }
+    // An explicit correction wins over learning one from relays (see ClockConfig).
+    if (config_.clock.offsetSeconds != 0 || !config_.clock.syncFromRelays)
+        util::setClockOffset(config_.clock.offsetSeconds, true);
 
     std::shared_ptr<UserIdentity> user;
     if (!config_.identityKey.empty()) {
@@ -113,6 +122,7 @@ std::shared_ptr<Room> Client::reconnectWithStrategy(const std::shared_ptr<Room>&
 
 void Client::update() {
     if (!initialized_) return;
+    wiistero_thread::reapFinished(); // frees finished helper threads (a no-op off the Wii)
     if (!engine_->hasWorker()) engine_->runOnce(0);
     std::vector<Room*> rooms;
     {

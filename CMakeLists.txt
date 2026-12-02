@@ -14,6 +14,7 @@ option(WIISTERO_BUILD_WEBRTC "Build the libdatachannel WebRTC backend" ON)
 option(WIISTERO_BUILD_TESTS "Build unit tests" ${WIISTERO_IS_TOP_LEVEL})
 option(WIISTERO_BUILD_TOOLS "Build interoperability tools (tests/interop peer)" ${WIISTERO_IS_TOP_LEVEL})
 option(WIISTERO_BUILD_EXAMPLES "Build examples" ${WIISTERO_IS_TOP_LEVEL})
+option(WIISTERO_BUILD_HARDWARE_TEST "Build the hardware test agent (Wii app, or its desktop rehearsal build)" ${WIISTERO_IS_TOP_LEVEL})
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -64,8 +65,18 @@ if(WIN32)
     target_link_libraries(wiistero PUBLIC ws2_32 crypt32 bcrypt)
 endif()
 if(WII)
+    target_sources(wiistero PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/wii/compat/wii_posix.c)
+    # Default-attribute threads (std::thread) get a bigger stack than libogc's 64 KiB (wii_posix.c).
+    target_link_options(wiistero PUBLIC "LINKER:--wrap=pthread_create")
     target_compile_definitions(wiistero PUBLIC WIISTERO_PLATFORM_WII=1)
     target_link_libraries(wiistero PUBLIC ${WIISTERO_WII_LIBRARIES})
+    if(WIISTERO_BUILD_WEBRTC)
+        # POSIX shims for libjuice/usrsctp (wii_compat.c). Its emulated pipe() needs poll/read/write/close wrapped,
+        # and libogc must come after it on the link line.
+        target_link_libraries(wiistero_wii_compat PUBLIC ${WIISTERO_WII_LIBRARIES})
+        target_link_libraries(wiistero PUBLIC wiistero_wii_compat)
+        target_link_options(wiistero PUBLIC "LINKER:--wrap=poll,--wrap=read,--wrap=write,--wrap=close")
+    endif()
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -79,4 +90,8 @@ endif()
 
 if(WIISTERO_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if(WIISTERO_BUILD_HARDWARE_TEST)
+    add_subdirectory(tests/hardware)
 endif()

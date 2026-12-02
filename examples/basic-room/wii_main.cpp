@@ -6,6 +6,7 @@
 // Press A to broadcast a message, HOME to exit.
 #include <fat.h>
 #include <gccore.h>
+#include <ogc/lwp_watchdog.h>
 #include <wiiuse/wpad.h>
 
 #include <cstdio>
@@ -70,6 +71,9 @@ int main() {
 
     while (true) {
         WPAD_ScanPads();
+        // The Wii has no hardware RNG: mix controller state and timing into Wiistero's CSPRNG (see docs/wii.md).
+        u32 jitter[2] = {static_cast<u32>(gettime()), WPAD_ButtonsHeld(0)};
+        addEntropy(reinterpret_cast<const uint8_t*>(jitter), sizeof jitter);
         u32 pressed = WPAD_ButtonsDown(0);
         if (pressed & WPAD_BUTTON_HOME) break;
         if (pressed & WPAD_BUTTON_A) chat.send("hello from the Wii");

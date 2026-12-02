@@ -36,10 +36,10 @@ room->leave();
 | --- | --- |
 | Protocol compatibility with Trystero 0.27.0 (Nostr + MQTT, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on desktop (Windows/MinGW and Linux/GCC 11) |
 | Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
-| Nintendo Wii (devkitPPC / libogc) | platform layer + toolchain written, **not compiled or run on a console**; the WebRTC engine port is **not done** → see [docs/wii.md](docs/wii.md) |
+| Nintendo Wii (devkitPPC / libogc) | **Builds in CI and runs in the Dolphin emulator** with the complete WebRTC stack, passing the interop scenarios against unmodified Trystero (Nostr and MQTT, trickle/non-trickle, password rooms, both offer directions, public relays over `wss://`). **Not yet run on real hardware**: the test kit is ready, see [docs/hardware-testing.md](docs/hardware-testing.md) and [docs/wii.md](docs/wii.md) |
 
-The release-blocking test from the design plan (*unmodified Phaser + Trystero ↔ real Wii hardware*) has **not** been run.
-Please read [docs/wii.md](docs/wii.md) before depending on the Wii target.
+The release-blocking test from the design plan (*unmodified Phaser + Trystero ↔ real Wii hardware*) is the one remaining
+gate; run it with `tests/hardware/` (the SD card layout is published by CI as the `wiistero-hwtest-wii` artifact).
 
 ## Importing the library (from GitHub)
 
@@ -88,6 +88,7 @@ config.password = "room secret";                          // optional, interoper
 config.identityPath = "sd:/mygame/identity.key";          // persistent userId
 config.limits.maxPeers = 4;                               // see ResourceLimits
 config.tls.caBundlePem = /* contents of cacert.pem on the Wii */;
+config.clock.syncFromRelays = true;                       // the Wii clock is local time: learn the offset from relays (default)
 ```
 
 ## Documentation
@@ -95,7 +96,8 @@ config.tls.caBundlePem = /* contents of cacert.pem on the Wii */;
 * [Protocol audit and wire formats](docs/protocol/overview.md) – every byte, with the Trystero source it comes from
 * [Compatibility: what is and is not supported](docs/protocol/compatibility.md)
 * [Glimmerdeep feature map](docs/glimmerdeep.md)
-* [Nintendo Wii port status and checklist](docs/wii.md)
+* [Nintendo Wii port: status, porting notes, known gaps](docs/wii.md)
+* [Hardware testing: how to run the Wii ↔ Trystero release gate yourself](docs/hardware-testing.md)
 * [Testing](docs/testing.md)
 * [Examples](examples/): console chat, a game-style demo, a Wii example, a browser page using Trystero 0.27.0
 
@@ -105,8 +107,8 @@ config.tls.caBundlePem = /* contents of cacert.pem on the Wii */;
 include/wiistero/   public headers        src/core       room logic, peer sessions, public API
 src/protocol        topics, crypto glue, identity, handshake, v3 action frames
 src/signaling       WebSocket+TLS, Nostr, MQTT          src/webrtc   libdatachannel backend + Trystero peer semantics
-src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)       src/platform  desktop / Wii
-tests/              unit, golden fixtures, interop + robustness against real Trystero
+src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)       src/platform  desktop / Wii (+ compat/ POSIX shims for libogc)
+tests/              unit, golden fixtures, interop + robustness against real Trystero, hardware/ (Wii test agent + orchestrator)
 ```
 
 ## Licenses

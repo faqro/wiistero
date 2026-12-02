@@ -15,6 +15,7 @@ namespace webrtc {
 struct RtcSettings {
     std::vector<IceServer> iceServers;
     bool relayOnly = false;
+    bool verboseLogging = false;
     uint16_t portRangeBegin = 0;
     uint16_t portRangeEnd = 0;
 };
