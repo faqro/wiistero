@@ -106,7 +106,7 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 
 ## Games using Wiistero
 
-* [**glimmerdeep-3ds**](https://github.com/faqro/glimmerdeep-3ds): a Nintendo 3DS action roguelike with online co-op, built on Wiistero (the 3DS backend, Nostr / MQTT signaling and cross-play with a browser version using Trystero).
+* **[glimmerdeep-3ds](https://github.com/faqro/glimmerdeep-3ds)/[glimmerdeep-wii](https://github.com/faqro/glimmerdeep-wii)**: a Nintendo 3DS/Nintendo Wii action roguelike with online co-op, built on Wiistero (the 3DS backend, Nostr / MQTT signaling and cross-play with a browser version using Trystero).
 
 ## Repository layout
 
