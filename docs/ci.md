@@ -41,11 +41,12 @@ tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_T
    without any token on the core's side). When there is a newer core release than `core.lock` names, it opens a pull request that updates
    `core.lock` and `VERSION`, and enables auto-merge (needs *Allow auto-merge* and a branch protection rule requiring `ci-required`;
    optionally a `BUMP_TOKEN` secret so the PR triggers CI).
-2. CI builds both consoles on that pull request. When it passes the PR merges.
-3. `release.yml` runs on a push to `main` that changes `VERSION` or `core.lock`; when no release `v<VERSION>` exists it builds both targets (`build.yml`), creates the
-   packs with the core's `scripts/make_pack.py` (core tooling at the pinned tag), attests them and publishes the GitHub release
-   `v<VERSION>` with the packs for `wii-ppc` and `3ds-armv6k`. Nothing else has to be updated: games reference the repository and tag.
-4. A platform-only fix is released by setting `VERSION` to `<core version>-p<K>` (for example `0.27.0a4-p1`); `core.lock` keeps naming the core tag.
+2. CI builds both consoles on that pull request. When it passes the PR merges. Nothing is released yet.
+3. You publish a GitHub release in wiistero-homebrew whose tag is `v<VERSION>` (pre-release for a/b/rc). `release.yml` runs **only** on that
+   event (or by hand for an existing tag): it checks the tag matches `VERSION` and `core.lock`, builds both targets (`build.yml`), creates the
+   packs with the core's `scripts/make_pack.py` (core tooling at the pinned tag), attests them and attaches the packs for `wii-ppc` and
+   `3ds-armv6k` to your release. It never creates or edits a release. Games reference the repository and tag.
+4. A platform-only fix is released by setting `VERSION` to `<core version>-p<K>` (for example `0.27.0a4-p1`) and releasing that tag; `core.lock` keeps naming the core tag.
 
 Because the console packs' version equals the core's, a game moves from one release to the next by changing a tag.
 

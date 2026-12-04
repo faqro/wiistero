@@ -83,13 +83,23 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 
 ## Platforms
 
-| Where the platform lives | Platforms |
-| --- | --- |
-| this repository (`platforms/`) | `hosted` (Windows, Linux, macOS and other POSIX hosts), `null` (no network, for tests) |
-| [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) | Nintendo Wii (`wii-ppc`), Nintendo 3DS (`3ds-armv6k`), built and released together |
-| any repository, public or private | anything implementing the Platform SPI ([docs/platforms.md](docs/platforms.md)), referenced by git URL and tag |
+| Platform | Status | Location |
+| --- | --- | --- |
+| Windows (`hosted`) | ✅ | core |
+| Windows UWP (`hosted`) | 🚧 | core |
+| Linux (`hosted`) | ✅ | core |
+| macOS (`hosted`) | 🚧 | core |
+| Nintendo Wii (`wii-ppc`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo 3DS (`3ds-armv6k`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Wii U | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PSP | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Android | 🚧 | faqro/wiistero-mobile (planned) |
+| iOS | 🚧 | faqro/wiistero-mobile (planned) |
+| WASM | 🚧 | faqro/wiistero-platform-wasm (planned) |
 
-The core contains no platform names (`scripts/check_layering.py` enforces it in CI), so adding a platform never changes the core.
+✅ fully functional · ⚠️ working with known problems · ❌ not working · 🚧 coming soon
 
 ## What you get
 
@@ -136,7 +146,7 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 * [Protocol audit and wire formats](docs/protocol/overview.md) – every byte, with the Trystero source it comes from
 * [Compatibility: what is and is not supported](docs/protocol/compatibility.md)
 * [Testing](docs/testing.md)
-* [Design plan](DESIGNPLAN.md): where the project is going and what is already implemented
+* [Design plan](DESIGNPLAN.md): what is still planned (implemented items are documented in the guides above)
 * Console ports (Wii, 3DS: status, porting notes, hardware testing) are documented in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew/tree/main/docs)
 * [Examples](examples/): a console chat and a browser page using Trystero 0.27.0 (console examples are in wiistero-homebrew)
 
