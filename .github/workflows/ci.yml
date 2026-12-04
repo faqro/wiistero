@@ -21,7 +21,7 @@ jobs:
     outputs:
       core: ${{ steps.filter.outputs.core }}
       hosted: ${{ steps.filter.outputs.hosted }}
-      null: ${{ steps.filter.outputs.null }}
+      nullplatform: ${{ steps.filter.outputs.nullplatform }}
       tooling: ${{ steps.filter.outputs.tooling }}
       protocol: ${{ steps.filter.outputs.protocol }}
       platform_inputs: ${{ steps.filter.outputs.platform_inputs }}
@@ -41,7 +41,7 @@ jobs:
               - '.github/workflows/ci.yml'
             hosted:
               - 'platforms/hosted/**'
-            null:
+            nullplatform:
               - 'platforms/null/**'
             tooling:
               - 'scripts/**'
@@ -64,7 +64,7 @@ jobs:
   layering:
     # Seconds: the core names no platform and includes no OS header.
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.hosted == 'true' || needs.changes.outputs.null == 'true' || needs.changes.outputs.tooling == 'true'
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.hosted == 'true' || needs.changes.outputs.nullplatform == 'true' || needs.changes.outputs.tooling == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -145,7 +145,7 @@ jobs:
   null-platform:
     # Core must build and pass its unit tests with no real platform linked (the proof that it needs none).
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.null == 'true'
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.nullplatform == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
