@@ -1,0 +1,5 @@
+[platform]
+name = "null"
+description = "No network; host-compiled test backend"
+spi_version = 1
+default_profile = "lite"

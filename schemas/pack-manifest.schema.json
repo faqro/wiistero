@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/faqro/wiistero/schemas/pack-manifest.schema.json",
+  "title": "Wiistero pack manifest (wiistero-<version>-<target>.pack.json)",
+  "description": "Published next to every pre-built pack and stored inside it as wiistero-pack.json. Compatibility (target, protocol, SPI) is declared by the pack itself: no central table exists.",
+  "type": "object",
+  "required": ["name", "version", "target", "core_version", "source", "archive", "spi_version", "protocol", "profile", "distribution", "link", "files", "provenance"],
+  "properties": {
+    "name": { "const": "wiistero" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(a|b|rc|r)[0-9]+(-p[0-9]+)?$", "description": "Release version <trystero-version><stage><N>[-p<K>]" },
+    "platform_patch": { "type": "integer", "minimum": 0 },
+    "target": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9_]+)*$", "description": "Target id, for example linux-x64-gnu, windows-x64, wii-ppc, 3ds-armv6k" },
+    "variant": { "type": "string" },
+    "core_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(a|b|rc|r)[0-9]+(-p[0-9]+)?$" },
+    "source": {
+      "type": "object",
+      "required": ["git", "tag", "commit"],
+      "properties": {
+        "git": { "type": "string" },
+        "tag": { "type": "string" },
+        "commit": { "type": "string" },
+        "module": { "type": "string", "description": "Path of the platform module inside the repository" }
+      }
+    },
+    "archive": {
+      "type": "object",
+      "required": ["name", "sha256"],
+      "properties": { "name": { "type": "string" }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+    },
+    "spi_version": { "type": "integer", "minimum": 1, "description": "Platform SPI version the module implements" },
+    "protocol": { "type": "string", "pattern": "^trystero-[0-9]+\\.[0-9]+$" },
+    "platform": { "type": "string" },
+    "profile": { "enum": ["lite", "standard", "full"] },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "distribution": { "enum": ["public", "restricted"] },
+    "toolchain": { "type": "object" },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name", "version"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } } }
+    },
+    "link": {
+      "type": "object",
+      "required": ["include_dirs", "libs"],
+      "properties": {
+        "include_dirs": { "type": "array", "items": { "type": "string" } },
+        "libs": { "type": "array", "items": { "type": "string" }, "description": "Static libraries in link order, relative to the pack root" },
+        "system_libs": { "type": "array", "items": { "type": "string" } },
+        "ld_flags": { "type": "array", "items": { "type": "string" } },
+        "defines": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "files": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" } },
+    "provenance": {
+      "type": "object",
+      "required": ["repo", "commit"],
+      "properties": { "repo": { "type": "string" }, "workflow": { "type": "string" }, "commit": { "type": "string" } }
+    }
+  }
+}

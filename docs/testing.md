@@ -1,13 +1,18 @@
 # Testing
 
 Windows (MSYS2/MinGW GCC 13) and Linux (Ubuntu 22.04, GCC 11, CMake 3.22) are the tested hosts; the full unit, interop and
-robustness suites pass on both. MSVC and macOS are untested.
+robustness suites pass on both. MSVC and macOS are untested locally (CI builds MSVC on `windows-latest`).
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release        # fetches mbedTLS + libdatachannel
-cmake --build build -j
-ctest --test-dir build --output-on-failure                     # 23 unit tests, no network needed except one loopback test
+cmake --preset hosted-release                                  # fetches mbedTLS + libdatachannel (or: cmake -S . -B build -G Ninja ...)
+cmake --build --preset hosted-release -j
+ctest --preset hosted-release                                  # 25 unit tests, no network needed except one loopback test
+cmake --preset null && cmake --build --preset null -j && ctest --preset null   # the core with no real platform
+python scripts/check_layering.py                               # no platform names / OS includes in the core
+python scripts/test_wiistero_version.py                        # version tooling (cd scripts first)
 ```
+
+Which CI job runs on which change: [ci.md](ci.md).
 
 ## Golden fixtures
 
@@ -23,12 +28,15 @@ identity key material and signatures, relay shuffles, the exact action frames th
 
 ```sh
 cd tests/interop
-node run-interop.mjs --both-directions           # nostr + mqtt × trickle / non-trickle / password, both offer roles
+node run-interop.mjs --both-directions           # nostr + mqtt + ws-relay × trickle / non-trickle / password, both offer roles
 node run-interop.mjs --public --only PUBLIC      # same flow over the real public Nostr relays and MQTT brokers
 node run-robustness.mjs                          # failure modes (see below)
 ```
 
-`run-interop.mjs` starts local NIP-01 / MQTT servers (the Nostr relay verifies event ids and BIP-340 signatures),
+Set `WIISTERO_PEER` to the built `wiistero_interop_peer` if it is not in `build/tests/interop` (for example with a preset build).
+
+`run-interop.mjs` starts local NIP-01 / MQTT servers (the Nostr relay verifies event ids and BIP-340 signatures) and Trystero's own
+ws-relay server,
 spawns `wiistero_interop_peer`, joins the room with **unmodified `trystero`/`@trystero-p2p/mqtt` 0.27.0**, and checks:
 peer/user IDs derived from keys, `onPeerJoin`/`onUserJoin`, text/JSON/binary echo both ways with metadata and
 targeting, 300 KB / 200 KB chunked transfers with checksums, request/response both ways, `ping` both ways, and
@@ -45,15 +53,15 @@ Node has no WebRTC. The tests use Google's libwebrtc through `@roamhq/wrtc` (the
 negotiates eagerly and does not work with Trystero's offerer path; `selftest-trystero.mjs` checks the environment with
 two plain Trystero peers.)
 
-## Hardware tests (Wii)
+## Hardware tests (consoles)
 
 The same interop scenario (`tests/interop/scenario.mjs`) runs against a peer on a **console**, driven by an orchestrator on
-your PC (`tests/hardware/run-hardware.mjs`): the Wii app (`tests/hardware/wii_main.cpp`) connects *out* to the PC,
+your PC (`tests/hardware/run-hardware.mjs`): the console app (for the Wii and 3DS in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew),
+which builds it from this repository's `tests/hardware/agent.hpp`) connects *out* to the PC,
 receives session configs and streams the peer's protocol lines back, so the scenarios need no changes. Procedure,
-options and the release-gate checklist: [hardware-testing.md](hardware-testing.md).
+options and the release-gate checklist: `docs/hardware-testing.md` in wiistero-homebrew.
 
-Three ways to run the agent: on a Wii, in the **Dolphin** emulator (the real PowerPC `boot.dol`; how it was verified,
-see [wii.md](wii.md)), and as a **desktop build** (`wiistero_hwtest_agent`) that CI runs to keep the orchestrator and
+The agent also exists as a **desktop build** (`wiistero_hwtest_agent`) that CI runs to keep the orchestrator and
 agent protocol honest:
 
 ```sh
@@ -61,16 +69,24 @@ cd tests/hardware
 node rehearse.mjs --quick                        # desktop agent + orchestrator over loopback
 ```
 
-## Consumer import test
+## Consumer import tests
 
 ```sh
-cmake -S tests/consumer -B build-consumer -DFETCHCONTENT_SOURCE_DIR_WIISTERO=$PWD   # a game importing Wiistero
+cmake -S tests/consumer -B build-consumer -DFETCHCONTENT_SOURCE_DIR_WIISTERO=$PWD   # a game building Wiistero from source
+cmake --build build --target wiistero_pack
+cmake -S tests/consumer-pack -B build-consumer-pack -DCMAKE_PREFIX_PATH=$PWD/build/pack/stage   # a game using a staged pack
+cmake -S tests/consumer-fetch -B build-consumer-fetch -DWIISTERO_TARGET=linux-x64-gnu -DWIISTERO_TAG=v0.27.0a4 \
+      -DWIISTERO_BASE_URL=file:///path/to/dir-with-the-tag-folder                    # WiisteroFetch.cmake against a local "release"
 ```
+
+## Benchmarks
+
+`cmake --preset bench` builds `wiistero_bench` ([performance.md](performance.md)).
 
 ## What is not covered
 
-Real Wii **hardware** (the tooling is ready: [hardware-testing.md](hardware-testing.md)), and browsers other than
-libwebrtc-in-Node (`tests/hardware/browser.html`, served by `run-hardware.mjs --manual`, tests a real browser against the
-Wii or the desktop agent).
+Real console **hardware** (the tooling is ready), and browsers other than
+libwebrtc-in-Node (`tests/hardware/browser.html`, served by `run-hardware.mjs --manual`, tests a real browser against a console
+or the desktop agent). Supabase, Firebase and Torrent strategies are not implemented.
 
 `tests/fixtures/tls/` holds a self-signed **test-only** certificate and key for the `wss://` scenarios. They protect nothing.

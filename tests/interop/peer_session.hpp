@@ -92,12 +92,12 @@ inline int runPeerSession(PeerSessionOptions& o) {
         line("REQUEST rpc from " + ctx.peerId);
         Json j = Json::object();
         j.set("echo", p.isJson() ? p.json : Json(p.isText() ? p.text : std::string("binary")));
-        j.set("from", "wii");
+        j.set("from", "wiistero");
         return Payload::fromJson(j);
     });
 
-    // Greet every new peer so the JS side can verify wii -> js delivery.
-    room->onPeerJoin([&](const PeerEvent& e) { greet.sendTo(e.peerId, std::string("hello-from-wii")); });
+    // Greet every new peer so the JS side can verify wiistero -> js delivery.
+    room->onPeerJoin([&](const PeerEvent& e) { greet.sendTo(e.peerId, std::string("hello-from-wiistero")); });
 
     cmd.onMessage([&](const Payload& p, const PeerContext& ctx) {
         std::string c = p.isText() ? p.text : "";
@@ -119,7 +119,7 @@ inline int runPeerSession(PeerSessionOptions& o) {
             ro.timeoutMs = 8000;
             jsRpc.request(Payload::fromJson([] {
                               Json j = Json::object();
-                              j.set("q", "from-wii");
+                              j.set("q", "from-wiistero");
                               return j;
                           }()),
                           ro, [&line](const RequestResult& r) {

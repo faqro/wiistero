@@ -29,7 +29,7 @@ uint64_t nowMs();
 inline uint64_t elapsedMs(uint64_t now, uint64_t then) { return now > then ? now - then : 0; }
 /// Unix time in seconds, with the clock correction applied (see setClockOffset / learnClockFromServer).
 int64_t unixSeconds();
-/// The uncorrected system clock. On the Wii this is the console's LOCAL time: the console has no timezone.
+/// The uncorrected system clock. On a console that stores LOCAL time (no timezone) this is not UTC.
 int64_t systemUnixSeconds();
 /// Seconds added to the system clock by unixSeconds().
 int64_t clockOffset();

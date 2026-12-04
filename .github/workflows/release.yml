@@ -1,0 +1,140 @@
+name: release
+
+# Publishing a core release: push a tag v<VERSION> (for example v0.27.0a4). The workflow checks that the tag matches the VERSION
+# file, builds the hosted packs, attests them, and creates the GitHub release (a pre-release for the a/b/rc stages). It then
+# tells wiistero-homebrew, which follows every core release (its own core-bump workflow also polls, so a missing token only
+# delays it).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build the packs for'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      stage: ${{ steps.plan.outputs.stage }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - id: plan
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          python3 scripts/wiistero_version.py check-tag "$tag" VERSION
+          version="$(cat VERSION)"
+          stage="$(python3 scripts/wiistero_version.py parse "$version" | python3 -c 'import json,sys; print(json.load(sys.stdin)["stage"])')"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+
+  pack:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64-gnu
+          - os: windows-latest
+            target: windows-x64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWIISTERO_BUILD_TESTS=ON -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF -DWIISTERO_BUILD_HARDWARE_TEST=OFF
+      - name: Build
+        run: cmake --build build --config Release -j
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Stage the pack
+        run: cmake --build build --config Release --target wiistero_pack
+      - name: Create the pack
+        shell: bash
+        run: >
+          python scripts/make_pack.py --stage build/pack/stage --target ${{ matrix.target }} --out dist
+          --git https://github.com/${{ github.repository }} --tag ${{ needs.plan.outputs.tag }} --commit ${{ github.sha }}
+          --module platforms/hosted --toolchain "${{ matrix.os }}" --dependency mbedtls=3.6.4 --dependency libdatachannel=v0.25.0
+      - name: A game builds against the pack
+        run: |
+          cmake -S tests/consumer-pack -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/pack/stage
+          cmake --build build-consumer --config Release
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/wiistero-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.target }}
+          path: dist
+
+  release:
+    needs: [plan, pack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: pack-*
+          merge-multiple: true
+      - name: Source archive and checksums
+        run: |
+          git archive --format=tar.gz --prefix="wiistero-${{ needs.plan.outputs.version }}/" \
+            -o "dist/wiistero-core-${{ needs.plan.outputs.version }}-src.tar.gz" HEAD
+          (cd dist && sha256sum wiistero-* > SHA256SUMS)
+      - name: Release notes
+        run: |
+          spi="$(sed -n 's/^#define WSP_SPI_VERSION \([0-9]*\).*/\1/p' include/wiistero/spi/platform.h)"
+          cat > notes.md <<EOF
+          Wiistero ${{ needs.plan.outputs.version }}, wire-compatible with Trystero $(python3 scripts/wiistero_version.py parse "${{ needs.plan.outputs.version }}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["protocol"])').
+
+          Platform SPI version: ${spi}.
+
+          Pre-built packs: use \`wiistero_use_prebuilt(TARGET <id> TAG ${{ needs.plan.outputs.tag }})\` (cmake/WiisteroFetch.cmake) or download
+          \`wiistero-${{ needs.plan.outputs.version }}-<target>.*\` below. See docs/packs.md. Console packs are published by
+          wiistero-homebrew under the same tag.
+          EOF
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          if [ "${{ needs.plan.outputs.stage }}" != "r" ]; then flags="--prerelease"; fi
+          gh release create "${{ needs.plan.outputs.tag }}" dist/* $flags --title "${{ needs.plan.outputs.tag }}" --notes-file notes.md --verify-tag \
+            || gh release upload "${{ needs.plan.outputs.tag }}" dist/* --clobber
+
+  notify-downstream:
+    # First-party platform repositories are told right away; every other platform repository polls (docs/ci.md).
+    needs: [plan, release]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell wiistero-homebrew
+        env:
+          TOKEN: ${{ secrets.DOWNSTREAM_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "DOWNSTREAM_DISPATCH_TOKEN is not set: wiistero-homebrew will notice on its next poll"; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/faqro/wiistero-homebrew/dispatches \
+            -d '{"event_type":"core-release","client_payload":{"tag":"${{ needs.plan.outputs.tag }}"}}'

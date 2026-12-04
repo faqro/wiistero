@@ -1,5 +1,6 @@
 #include "crypto/crypto.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include <mbedtls/sha256.h>
 
 #include "platform/platform.hpp"
+#include "wiistero/spi/platform.h"
 
 namespace wiistero {
 namespace crypto {
@@ -38,7 +40,7 @@ struct Rng {
     Rng() {
         mbedtls_entropy_init(&entropy);
         mbedtls_ctr_drbg_init(&drbg);
-        // Platforms without an OS entropy source (Wii) provide their own; on desktop mbedTLS's built-in
+        // Platforms without an OS entropy source (some consoles) provide their own; on desktop mbedTLS's built-in
         // source is used and this one is skipped (a source that yields nothing would stall seeding).
         uint8_t probe[16];
         if (platform::gatherEntropy(probe, sizeof probe) > 0)
@@ -142,11 +144,63 @@ Bytes hkdfSha256(const Bytes& ikm, const Bytes& salt, const Bytes& info, size_t 
 }
 
 Bytes pbkdf2Sha256(std::string_view password, const Bytes& salt, uint32_t iterations, size_t outLen) {
+    // PBKDF2-HMAC-SHA256 with the HMAC key schedule done once: the inner and outer hash states after the 64-byte ipad / opad
+    // blocks are computed once and cloned for every iteration, so an iteration costs two SHA-256 compressions instead of the
+    // four that a generic HMAC call (which restarts and re-hashes the pads) needs. Output is identical (RFC 8018).
     Bytes out(outLen);
-    int rc = mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, reinterpret_cast<const unsigned char*>(password.data()),
-                                           password.size(), salt.data(), salt.size(), iterations,
-                                           static_cast<uint32_t>(outLen), out.data());
-    if (rc != 0) out.clear();
+    if (iterations == 0 || outLen == 0) return {};
+    uint8_t key[64] = {0};
+    if (password.size() > sizeof key) {
+        mbedtls_sha256(reinterpret_cast<const unsigned char*>(password.data()), password.size(), key, 0);
+    } else {
+        std::memcpy(key, password.data(), password.size());
+    }
+    uint8_t ipad[64], opad[64];
+    for (size_t i = 0; i < sizeof key; i++) {
+        ipad[i] = key[i] ^ 0x36;
+        opad[i] = key[i] ^ 0x5c;
+    }
+
+    mbedtls_sha256_context inner, outer, work;
+    mbedtls_sha256_init(&inner);
+    mbedtls_sha256_init(&outer);
+    mbedtls_sha256_init(&work);
+    bool ok = mbedtls_sha256_starts(&inner, 0) == 0 && mbedtls_sha256_update(&inner, ipad, sizeof ipad) == 0 &&
+              mbedtls_sha256_starts(&outer, 0) == 0 && mbedtls_sha256_update(&outer, opad, sizeof opad) == 0;
+
+    // One HMAC of `len` bytes (continuing from the pad states) into mac; mac may alias data.
+    auto hmac = [&](const uint8_t* data, size_t len, uint8_t mac[32]) {
+        uint8_t innerHash[32];
+        mbedtls_sha256_clone(&work, &inner);
+        if (mbedtls_sha256_update(&work, data, len) != 0) return false;
+        if (mbedtls_sha256_finish(&work, innerHash) != 0) return false;
+        mbedtls_sha256_clone(&work, &outer);
+        if (mbedtls_sha256_update(&work, innerHash, sizeof innerHash) != 0) return false;
+        return mbedtls_sha256_finish(&work, mac) == 0;
+    };
+
+    for (uint32_t block = 1; ok && (block - 1) * 32 < outLen; block++) {
+        const uint8_t counter[4] = {static_cast<uint8_t>(block >> 24), static_cast<uint8_t>(block >> 16),
+                                    static_cast<uint8_t>(block >> 8), static_cast<uint8_t>(block)};
+        uint8_t u[32], t[32];
+        // U1 = HMAC(password, salt || INT_32_BE(block))
+        Bytes saltAndCounter(salt);
+        saltAndCounter.insert(saltAndCounter.end(), counter, counter + 4);
+        ok = hmac(saltAndCounter.data(), saltAndCounter.size(), u);
+        std::memcpy(t, u, sizeof t);
+        for (uint32_t i = 1; ok && i < iterations; i++) {
+            ok = hmac(u, sizeof u, u);
+            for (size_t k = 0; k < sizeof t; k++) t[k] ^= u[k];
+        }
+        if (ok) {
+            size_t offset = (block - 1) * 32;
+            std::memcpy(out.data() + offset, t, std::min<size_t>(32, outLen - offset));
+        }
+    }
+    mbedtls_sha256_free(&inner);
+    mbedtls_sha256_free(&outer);
+    mbedtls_sha256_free(&work);
+    if (!ok) out.clear();
     return out;
 }
 
@@ -357,3 +411,5 @@ bool schnorrVerify(const Bytes& pub, const Bytes& msg32, const Bytes& sig) {
 
 } // namespace crypto
 } // namespace wiistero
+
+extern "C" void wsp_core_random(void* buf, size_t len) { wiistero::crypto::randomBytes(static_cast<uint8_t*>(buf), len); }

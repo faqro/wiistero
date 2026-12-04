@@ -11,7 +11,7 @@
   </style>
 </head>
 <body>
-  <h1>Browser peer for the Wii hardware test</h1>
+  <h1>Browser peer for the wiistero hardware test</h1>
   <p>Served by <code>tests/hardware/run-hardware.mjs --manual</code>. The unmodified <b>Trystero 0.27.0</b> library is loaded from
      esm.sh. Open it through the URL the orchestrator printed (plain <code>http://</code>; browsers block <code>ws://</code> relays from
      <code>https://</code> pages).</p>
@@ -24,17 +24,17 @@
     <label><input type="checkbox" id="relayOnly"> relay-only</label>
     <br><button id="join">Join</button> <button id="leave" disabled>Leave</button>
   </fieldset>
-  <fieldset><legend>Talk to the Wii</legend>
+  <fieldset><legend>Talk to the wiistero</legend>
     <button class="act" data-a="text" disabled>text</button>
     <button class="act" data-a="json" disabled>JSON</button>
     <button class="act" data-a="bin" disabled>1 KB binary</button>
     <button class="act" data-a="blob" disabled>300 KB blob</button>
     <button class="act" data-a="ping" disabled>ping</button>
     <button class="act" data-a="rpc" disabled>request</button>
-    <button class="act" data-a="wiiblob" disabled>ask Wii for 200 KB</button>
-    <button class="act" data-a="wiireq" disabled>ask Wii to request</button>
-    <button class="act" data-a="wiiping" disabled>ask Wii to ping</button>
-    <button class="act" data-a="wiileave" disabled>ask Wii to leave</button>
+    <button class="act" data-a="peerblob" disabled>ask wiistero for 200 KB</button>
+    <button class="act" data-a="peerreq" disabled>ask wiistero to request</button>
+    <button class="act" data-a="peerping" disabled>ask wiistero to ping</button>
+    <button class="act" data-a="peerleave" disabled>ask wiistero to leave</button>
   </fieldset>
   <div id="log"></div>
   <script type="module">
@@ -48,9 +48,9 @@
     $('turnUser').value = q.get('turnUser') || ''
     $('turnPass').value = q.get('turnPass') || ''
     const log = t => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${t}\n`; $('log').scrollTop = 1e9 }
-    let room, A = {}, wii = null
+    let room, A = {}, wiistero = null
 
-    const enable = on => { document.querySelectorAll('.act').forEach(b => { b.disabled = !on || !wii }); $('leave').disabled = !on; $('join').disabled = on }
+    const enable = on => { document.querySelectorAll('.act').forEach(b => { b.disabled = !on || !wiistero }); $('leave').disabled = !on; $('join').disabled = on }
 
     $('join').onclick = async () => {
       const strategy = $('strategy').value
@@ -67,31 +67,31 @@
       room = joinRoom(cfg, $('room').value)
       const self = await room.getSelf()
       log(`joined as ${self.peerId} (user ${self.userId})`)
-      room.onPeerJoin(p => { wii = p.peerId; log(`+ peer ${p.peerId} (user ${p.userId})`); enable(true) })
-      room.onPeerLeave(p => { log(`- peer ${p.peerId} left`); if (wii === p.peerId) wii = null; enable(true) })
+      room.onPeerJoin(p => { wiistero = p.peerId; log(`+ peer ${p.peerId} (user ${p.userId})`); enable(true) })
+      room.onPeerLeave(p => { log(`- peer ${p.peerId} left`); if (wiistero === p.peerId) wiistero = null; enable(true) })
       room.onError(e => log(`! ${e.code}: ${e.message}`))
       A.echo = room.makeAction('echo'); A.greet = room.makeAction('greet'); A.blobIn = room.makeAction('blob-in')
       A.blobOut = room.makeAction('blob-out'); A.cmd = room.makeAction('cmd')
       A.rpc = room.makeAction('rpc', { kind: 'request' }); A.jsRpc = room.makeAction('js-rpc', { kind: 'request' })
-      A.echo.onMessage((d, c) => log(`echo from Wii: ${d instanceof Uint8Array ? d.byteLength + ' bytes' : JSON.stringify(d)}${c.metadata ? ' meta=' + JSON.stringify(c.metadata) : ''}`))
-      A.greet.onMessage(d => log(`greet from Wii: ${JSON.stringify(d)}`))
-      A.blobOut.onMessage(d => log(`Wii blob received: ${d.byteLength} bytes, first bytes ${[...d.slice(0, 4)]}`))
-      A.jsRpc.onRequest(async d => { log(`Wii request: ${JSON.stringify(d)}`); return { got: d, via: 'browser' } })
+      A.echo.onMessage((d, c) => log(`echo from wiistero: ${d instanceof Uint8Array ? d.byteLength + ' bytes' : JSON.stringify(d)}${c.metadata ? ' meta=' + JSON.stringify(c.metadata) : ''}`))
+      A.greet.onMessage(d => log(`greet from wiistero: ${JSON.stringify(d)}`))
+      A.blobOut.onMessage(d => log(`wiistero blob received: ${d.byteLength} bytes, first bytes ${[...d.slice(0, 4)]}`))
+      A.jsRpc.onRequest(async d => { log(`wiistero request: ${JSON.stringify(d)}`); return { got: d, via: 'browser' } })
       enable(true)
     }
-    $('leave').onclick = async () => { await room?.leave(); room = null; wii = null; log('left'); enable(false); $('join').disabled = false }
+    $('leave').onclick = async () => { await room?.leave(); room = null; wiistero = null; log('left'); enable(false); $('join').disabled = false }
 
     const run = {
-      text: () => A.echo.send('héllo wörld 日本語', { target: wii }),
-      json: () => A.echo.send({ a: 1, b: [true, null, 'x'] }, { target: wii }),
-      bin: () => A.echo.send(Uint8Array.from({ length: 1024 }, (_, i) => i & 255), { target: wii }),
-      blob: () => A.blobIn.send(Uint8Array.from({ length: 300000 }, (_, i) => (i * 31 + 7) & 255), { target: wii }),
-      ping: async () => log(`ping ${await room.ping(wii)} ms`),
-      rpc: async () => log(`response: ${JSON.stringify(await A.rpc.request({ ask: 'hi' }, { target: wii, timeoutMs: 15000 }))}`),
-      wiiblob: () => A.cmd.send('blob', { target: wii }),
-      wiireq: () => A.cmd.send('request', { target: wii }),
-      wiiping: () => A.cmd.send('ping', { target: wii }),
-      wiileave: () => A.cmd.send('leave', { target: wii })
+      text: () => A.echo.send('héllo wörld 日本語', { target: wiistero }),
+      json: () => A.echo.send({ a: 1, b: [true, null, 'x'] }, { target: wiistero }),
+      bin: () => A.echo.send(Uint8Array.from({ length: 1024 }, (_, i) => i & 255), { target: wiistero }),
+      blob: () => A.blobIn.send(Uint8Array.from({ length: 300000 }, (_, i) => (i * 31 + 7) & 255), { target: wiistero }),
+      ping: async () => log(`ping ${await room.ping(wiistero)} ms`),
+      rpc: async () => log(`response: ${JSON.stringify(await A.rpc.request({ ask: 'hi' }, { target: wiistero, timeoutMs: 15000 }))}`),
+      peerblob: () => A.cmd.send('blob', { target: wiistero }),
+      peerreq: () => A.cmd.send('request', { target: wiistero }),
+      peerping: () => A.cmd.send('ping', { target: wiistero }),
+      peerleave: () => A.cmd.send('leave', { target: wiistero })
     }
     document.querySelectorAll('.act').forEach(b => { b.onclick = () => run[b.dataset.a]().catch(e => log(`! ${e.message}`)) })
   </script>

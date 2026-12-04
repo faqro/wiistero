@@ -1,0 +1,49 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "hosted-release",
+      "displayName": "Hosted platform (Windows/Linux/macOS), Release",
+      "binaryDir": "${sourceDir}/build/hosted-release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "hosted-debug",
+      "displayName": "Hosted platform, Debug",
+      "binaryDir": "${sourceDir}/build/hosted-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "null",
+      "displayName": "Null platform (no network): proves the core needs no real platform",
+      "binaryDir": "${sourceDir}/build/null",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "WIISTERO_PLATFORM": "null",
+        "WIISTERO_BUILD_TOOLS": "OFF",
+        "WIISTERO_BUILD_EXAMPLES": "OFF",
+        "WIISTERO_BUILD_HARDWARE_TEST": "OFF"
+      }
+    },
+    {
+      "name": "bench",
+      "displayName": "Hosted Release with the microbenchmarks (tests/bench)",
+      "inherits": "hosted-release",
+      "binaryDir": "${sourceDir}/build/bench",
+      "cacheVariables": { "WIISTERO_BUILD_BENCH": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "hosted-release", "configurePreset": "hosted-release", "configuration": "Release" },
+    { "name": "hosted-debug", "configurePreset": "hosted-debug", "configuration": "Debug" },
+    { "name": "null", "configurePreset": "null", "configuration": "Release" },
+    { "name": "bench", "configurePreset": "bench", "configuration": "Release" },
+    { "name": "pack", "configurePreset": "hosted-release", "configuration": "Release", "targets": ["wiistero_pack"] }
+  ],
+  "testPresets": [
+    { "name": "hosted-release", "configurePreset": "hosted-release", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "hosted-debug", "configurePreset": "hosted-debug", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "null", "configurePreset": "null", "configuration": "Release", "output": { "outputOnFailure": true } }
+  ]
+}

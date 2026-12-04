@@ -10,11 +10,14 @@ namespace wiistero {
 
 enum class SignalingStrategy {
     Nostr, ///< Trystero's default strategy (package "trystero" / "@trystero-p2p/nostr")
-    MQTT   ///< "@trystero-p2p/mqtt"
+    MQTT,  ///< "@trystero-p2p/mqtt"
+    /// "@trystero-p2p/ws-relay": a self-hosted WebSocket pub/sub relay. It has no default relays: set RelayConfig::urls.
+    WsRelay
 };
 
 struct RelayConfig {
-    /// Overrides the default relay/broker list. Entries are ws:// or wss:// URLs.
+    /// Overrides the default relay/broker list. Entries are ws:// or wss:// URLs. Required for SignalingStrategy::WsRelay,
+    /// which has no default relays.
     std::vector<std::string> urls;
     /// How many of the default relays to use (0 = strategy default: 5 for Nostr, 4 for MQTT).
     /// Ignored when `urls` is set, exactly like Trystero's relayConfig.redundancy.
@@ -60,7 +63,7 @@ struct IceConfig {
 struct TlsConfig {
     bool verifyPeer = true;
     /// PEM bundle of trusted CAs. If empty, the platform trust store is used where available
-    /// (Windows root store, /etc/ssl on Linux). The Wii has no trust store: supply a bundle
+    /// (Windows root store, /etc/ssl on Linux). Platforms without a trust store (consoles): supply a bundle
     /// (for example Mozilla's cacert.pem) or set verifyPeer=false.
     std::string caBundlePem;
 };
@@ -72,7 +75,7 @@ struct ResourceLimits {
     /// Action deliveries buffered between update() calls. Messages beyond this are dropped and an
     /// "message-queue-full" error is reported. Size it for (message rate x time between update() calls).
     uint32_t maxQueuedMessages = 4096;
-    /// Largest single action payload sent or accepted. Trystero's own default is 256 MiB: far too large for a Wii.
+    /// Largest single action payload sent or accepted. Trystero's own default is 256 MiB: far too large for a console.
     uint32_t maxMessageBytes = 1024 * 1024;
     /// Half-open WebRTC negotiations tolerated at once (Trystero uses 64).
     uint32_t maxPendingConnections = 64;
@@ -83,7 +86,7 @@ struct ResourceLimits {
 };
 
 /// Wall-clock handling. Nostr events carry a creation time and peers subscribe with `since: now`, so a clock that
-/// is off by hours makes a peer invisible. The Wii stores LOCAL time (it has no timezone), so by default Wiistero
+/// is off by hours makes a peer invisible. Some consoles store LOCAL time (no timezone), so by default Wiistero
 /// learns the correction from the HTTP Date header of the relay connection.
 struct ClockConfig {
     /// Seconds added to the system clock. Non-zero pins the correction and turns relay-based learning off.

@@ -1,0 +1,14 @@
+# Platform descriptor (read by tools/CI; the build itself reads platform.cmake).
+[platform]
+name = "hosted"
+description = "Windows, macOS, Linux and other POSIX hosts (stock compiler, no special SDK)"
+spi_version = 1
+default_profile = "lite"
+
+[[target]]
+id = "linux-x64-gnu"
+runner = "ubuntu-latest"
+
+[[target]]
+id = "windows-x64"
+runner = "windows-latest"

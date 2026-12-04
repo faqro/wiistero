@@ -18,7 +18,8 @@ endif()
 # ---------------------------------------------------------------- mbedTLS
 if(NOT TARGET mbedcrypto)
     set(WIISTERO_MBEDTLS_USER_CONFIG "${WIISTERO_PLATFORM_MBEDTLS_CONFIG}")
-    add_compile_definitions("MBEDTLS_USER_CONFIG_FILE=\"${WIISTERO_MBEDTLS_USER_CONFIG}\"")
+    add_compile_definitions("MBEDTLS_USER_CONFIG_FILE=\"${WIISTERO_MBEDTLS_USER_CONFIG}\""
+                            "WIISTERO_BASE_MBEDTLS_CONFIG=\"${WIISTERO_CORE_CMAKE_DIR}/wiistero_mbedtls_config.h\"")
     set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
     set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
     set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)

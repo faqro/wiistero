@@ -22,7 +22,9 @@ int main(int argc, char** argv) {
     cfg.appId = arg(argc, argv, "--app", "wiistero-interop");
     cfg.password = arg(argc, argv, "--password");
     std::string strategy = arg(argc, argv, "--strategy", "nostr");
-    cfg.strategy = strategy == "mqtt" ? SignalingStrategy::MQTT : SignalingStrategy::Nostr;
+    cfg.strategy = strategy == "mqtt" ? SignalingStrategy::MQTT
+                   : strategy == "wsrelay" ? SignalingStrategy::WsRelay
+                                           : SignalingStrategy::Nostr;
     std::string relay = arg(argc, argv, "--relay");
     if (!relay.empty()) cfg.relay.urls = {relay};
     cfg.trickleIce = arg(argc, argv, "--trickle", "1") != "0";
@@ -47,7 +49,7 @@ int main(int argc, char** argv) {
 
     o.timeoutSec = std::atoi(arg(argc, argv, "--timeout", "60").c_str());
     o.roomId = arg(argc, argv, "--room", "room-1");
-    // A slow game loop (like a 20 fps Wii game) must not lose messages that arrive in between update() calls.
+    // A slow game loop (like a 20 fps console game) must not lose messages that arrive in between update() calls.
     const char* ms = std::getenv("WIISTERO_UPDATE_MS");
     o.updateMs = ms ? std::atoi(ms) : 5;
     o.line = [](const std::string& s) {

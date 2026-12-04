@@ -102,7 +102,7 @@ uint64_t nowMs() {
 }
 
 namespace {
-// 32-bit: the Wii's CPU has no 64-bit atomics. Offsets are far smaller than 68 years.
+// 32-bit: some target CPUs have no 64-bit atomics. Offsets are far smaller than 68 years.
 std::atomic<int32_t> gClockOffset{0};
 std::atomic<bool> gClockPinned{false};
 

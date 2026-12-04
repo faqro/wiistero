@@ -22,7 +22,7 @@ golden fixtures to `tests/fixtures/generated/`. The C++ unit tests then check Wi
  protocol  topics, signal crypto, identity, handshake, v3 action frames            src/protocol
  signaling Nostr relay / MQTT broker (WebSocket + TLS)                             src/signaling
  webrtc    libdatachannel backend + Trystero's peer.ts semantics                   src/webrtc
- platform  sockets, entropy, trust store (desktop / Wii)                           src/platform
+ platform  sockets, entropy, trust store (Platform SPI; a module per platform)     src/platform, platforms/
 ```
 
 ## Connection life cycle (what actually happens)

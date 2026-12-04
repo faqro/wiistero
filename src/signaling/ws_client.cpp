@@ -17,7 +17,7 @@
 
 #include "crypto/crypto.hpp"
 #include "platform/platform.hpp"
-#include "utils/detached_thread.hpp"
+#include "wiistero/spi/detached_thread.hpp"
 #include "utils/util.hpp"
 #include "wiistero/log.hpp"
 
@@ -464,7 +464,7 @@ void WsClient::poll() {
                 failWith("bad Sec-WebSocket-Accept");
                 return;
             }
-            // The console clock may be wrong (the Wii stores local time, not UTC): use the server's Date header.
+            // The console clock may be wrong (some consoles store local time, not UTC): use the server's Date header.
             int64_t serverTime = 0;
             if (!dateHeader.empty() && util::parseHttpDate(dateHeader, serverTime) && util::learnClockFromServer(serverTime))
                 WLOG_INFO("clock corrected by %lld s from %s", static_cast<long long>(util::clockOffset()), urlString_.c_str());

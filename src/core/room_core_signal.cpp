@@ -151,19 +151,31 @@ void RoomCore::setupRelays() {
             uint32_t n = cfg_.relay.redundancy ? cfg_.relay.redundancy : 5;
             urls = util::shuffleSeeded(defaultNostrRelays(), util::hash32(cfg_.appId));
             if (urls.size() > n) urls.resize(n);
-        } else {
+        } else if (cfg_.strategy == SignalingStrategy::MQTT) {
             uint32_t n = cfg_.relay.redundancy ? cfg_.relay.redundancy : 4;
             urls = defaultMqttBrokers();
             if (urls.size() > n) urls.resize(n);
+        } else {
+            emitError("relay-failed", "this signaling strategy has no default relays: set RelayConfig::urls");
+            return;
         }
     }
     std::weak_ptr<RoomCore> weak = weak_from_this();
     slots_.resize(urls.size());
     for (size_t i = 0; i < urls.size(); i++) {
         auto& slot = slots_[i];
-        slot.relay = cfg_.strategy == SignalingStrategy::Nostr
-                         ? signaling::makeNostrRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect, signer_)
-                         : signaling::makeMqttRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect);
+        switch (cfg_.strategy) {
+        case SignalingStrategy::Nostr:
+            slot.relay = signaling::makeNostrRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect, signer_);
+            break;
+        case SignalingStrategy::WsRelay:
+            slot.relay = signaling::makeWsRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect);
+            break;
+        case SignalingStrategy::MQTT:
+        default:
+            slot.relay = signaling::makeMqttRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect);
+            break;
+        }
         slot.relay->setWarnOnFailure(cfg_.relay.warnOnRelayFailure);
         std::string url = urls[i];
         slot.relay->onState = [weak, url](RelayState s) {

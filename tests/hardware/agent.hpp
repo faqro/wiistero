@@ -1,4 +1,4 @@
-// Hardware-test agent shared by the Wii app (tests/hardware/wii_main.cpp) and a desktop build of the same code
+// Hardware-test agent shared by a platform repository's console app (for example wiistero-homebrew's tests/hardware) and a desktop build of the same code
 // (tests/hardware/desktop_main.cpp). It connects OUT to the orchestrator (tests/hardware/run-hardware.mjs),
 // which then drives the unchanged interoperability scenarios against this device.
 //
@@ -39,7 +39,7 @@ struct AgentHooks {
     /// Called every loop iteration; return false to leave the agent (for example HOME pressed).
     std::function<bool()> pump;
     std::function<std::string()> memoryReport;
-    /// Optional platform diagnostics (the Wii prints what its socket APIs do), run after each connect.
+    /// Optional platform diagnostics (a console may print what its socket APIs do), run after each connect.
     std::function<void(const std::function<void(const std::string&)>& report)> probe;
     int updateMs = 5;
 };

@@ -92,6 +92,7 @@ public:
 std::unique_ptr<Relay> makeNostrRelay(const std::string& url, const TlsConfig& tls, bool autoReconnect,
                                       std::shared_ptr<crypto::SchnorrKey> signer);
 std::unique_ptr<Relay> makeMqttRelay(const std::string& url, const TlsConfig& tls, bool autoReconnect);
+std::unique_ptr<Relay> makeWsRelay(const std::string& url, const TlsConfig& tls, bool autoReconnect);
 
 /// Nostr: kind = 20000 + FNV-1a(topic) % 10000 (Trystero's topicToKind).
 int nostrTopicToKind(const std::string& topic);

@@ -8,7 +8,7 @@
 #include "crypto/crypto.hpp"
 #include "platform/platform.hpp"
 #include "protocol/trystero.hpp"
-#include "utils/detached_thread.hpp"
+#include "wiistero/spi/detached_thread.hpp"
 #include "utils/util.hpp"
 #include "wiistero/clock.hpp"
 #include "wiistero/log.hpp"

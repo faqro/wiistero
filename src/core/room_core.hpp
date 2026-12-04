@@ -70,6 +70,13 @@ private:
     uint64_t nextTickerId_ = 1;
     std::mutex runMutex_; // serializes runOnce() between the worker and manual pumping
     std::set<uint64_t> cancelledWhileFiring_;
+
+    // Scratch state reused by every runOnce() (guarded by runMutex_) so an idle pass allocates nothing.
+    std::deque<std::function<void()>> taskBatch_;
+    std::vector<Timer> due_;
+    std::vector<std::function<void()>> tickSnapshot_; // copy of tickers_ taken when tickersVersion_ changes
+    uint64_t tickersVersion_ = 1;                     // guarded by mutex_
+    uint64_t snapshotVersion_ = 0;
 };
 
 // ----------------------------------------------------------------- Shared state

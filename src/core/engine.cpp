@@ -54,6 +54,7 @@ uint64_t Engine::addTicker(std::function<void()> fn) {
     std::lock_guard<std::mutex> lock(mutex_);
     uint64_t id = nextTickerId_++;
     tickers_.emplace_back(id, std::move(fn));
+    tickersVersion_++;
     return id;
 }
 
@@ -61,42 +62,56 @@ void Engine::removeTicker(uint64_t id) {
     std::lock_guard<std::mutex> lock(mutex_);
     tickers_.erase(std::remove_if(tickers_.begin(), tickers_.end(), [id](const auto& p) { return p.first == id; }),
                    tickers_.end());
+    tickersVersion_++;
 }
 
 void Engine::runOnce(uint32_t waitMs) {
     std::lock_guard<std::mutex> run(runMutex_);
-    std::deque<std::function<void()>> tasks;
     {
         std::unique_lock<std::mutex> lock(mutex_);
         if (tasks_.empty() && waitMs > 0) cv_.wait_for(lock, std::chrono::milliseconds(waitMs));
-        tasks.swap(tasks_);
+        taskBatch_.swap(tasks_);
     }
-    for (auto& t : tasks) t();
+    for (auto& t : taskBatch_) t();
+    taskBatch_.clear();
 
-    std::vector<Timer> due;
+    due_.clear();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         uint64_t now = util::nowMs();
-        std::vector<Timer> rest;
-        for (auto& t : timers_) (t.due <= now ? due : rest).push_back(std::move(t));
-        timers_.swap(rest);
+        size_t keep = 0;
+        for (size_t i = 0; i < timers_.size(); i++) {
+            if (timers_[i].due <= now) {
+                due_.push_back(std::move(timers_[i]));
+            } else {
+                if (keep != i) timers_[keep] = std::move(timers_[i]);
+                keep++;
+            }
+        }
+        timers_.erase(timers_.begin() + static_cast<std::ptrdiff_t>(keep), timers_.end());
         cancelledWhileFiring_.clear();
     }
-    std::sort(due.begin(), due.end(), [](const Timer& a, const Timer& b) { return a.due < b.due; });
-    for (auto& t : due) {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (cancelledWhileFiring_.count(t.id)) continue;
+    if (!due_.empty()) {
+        std::sort(due_.begin(), due_.end(), [](const Timer& a, const Timer& b) { return a.due < b.due; });
+        for (auto& t : due_) {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (cancelledWhileFiring_.count(t.id)) continue;
+            }
+            t.fn();
         }
-        t.fn();
+        due_.clear();
     }
 
-    std::vector<std::function<void()>> tick;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (auto& p : tickers_) tick.push_back(p.second);
+        if (snapshotVersion_ != tickersVersion_) {
+            tickSnapshot_.clear();
+            for (auto& p : tickers_) tickSnapshot_.push_back(p.second);
+            snapshotVersion_ = tickersVersion_;
+        }
     }
-    for (auto& f : tick) f();
+    for (auto& f : tickSnapshot_) f();
 }
 
 } // namespace detail

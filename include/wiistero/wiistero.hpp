@@ -1,6 +1,6 @@
 #pragma once
 
-// Wiistero: Trystero 0.27.0 wire-compatible networking for Nintendo Wii homebrew (and desktop).
+// Wiistero: Trystero wire-compatible networking for games, with pluggable platform modules.
 #include "wiistero/action.hpp"
 #include "wiistero/client.hpp"
 #include "wiistero/clock.hpp"
@@ -13,6 +13,8 @@
 #include "wiistero/transports/mqtt.hpp"
 #include "wiistero/transports/nostr.hpp"
 #include "wiistero/types.hpp"
+#include "wiistero/version.hpp"
 
-#define WIISTERO_VERSION "0.27.0"
-#define WIISTERO_TRYSTERO_VERSION "0.27.0"
+// Kept for existing code; prefer WIISTERO_VERSION_STRING / WIISTERO_PROTOCOL_VERSION (wiistero/version.hpp).
+#define WIISTERO_VERSION WIISTERO_VERSION_STRING
+#define WIISTERO_TRYSTERO_VERSION WIISTERO_PROTOCOL_VERSION

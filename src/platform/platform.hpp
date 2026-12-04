@@ -4,15 +4,16 @@
 #include <cstdint>
 #include <string>
 
-// Platform interface of the shared core. Implemented once per backend in src/platform/<name>/ (desktop, wii, 3ds);
-// see docs/platforms.md.
+// The core's view of the platform: thin wrappers over the active wsp_platform table (include/wiistero/spi/platform.h),
+// which is the platform module linked into the library or the one the host registered at run time.
+// See docs/platforms.md.
 namespace wiistero {
 namespace platform {
 
 constexpr int kWouldBlock = -1;
 constexpr int kSockError = -2;
 
-/// Initializes the OS network stack (Winsock / libogc net / libctru soc). Idempotent.
+/// Initializes the OS network stack. Idempotent.
 bool networkInit();
 void networkShutdown();
 

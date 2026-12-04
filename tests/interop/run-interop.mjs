@@ -12,12 +12,13 @@ const onlyStrategy = args.includes('--strategy') ? args[args.indexOf('--strategy
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null
 
 const scenarios = []
-for (const strategy of ['nostr', 'mqtt']) {
+for (const strategy of ['nostr', 'mqtt', 'wsrelay']) {
   if (onlyStrategy && onlyStrategy !== strategy) continue
   scenarios.push([`${strategy} trickle`, { strategy, trickle: true, password: '' }])
   scenarios.push([`${strategy} non-trickle`, { strategy, trickle: false, password: '' }])
   if (!quick) scenarios.push([`${strategy} password room`, { strategy, trickle: true, password: 'correct horse battery' }])
-  if (args.includes('--public')) scenarios.push([`${strategy} PUBLIC relays (defaults)`, { strategy, trickle: false, password: '', isPublic: true }])
+  // ws-relay has no public relays: it is always self-hosted
+  if (args.includes('--public') && strategy !== 'wsrelay') scenarios.push([`${strategy} PUBLIC relays (defaults)`, { strategy, trickle: false, password: '', isPublic: true }])
 }
 let ok = true
 const bothDirections = args.includes('--both-directions')
@@ -30,7 +31,7 @@ for (const [name, cfg] of scenarios) {
   const seen = new Set()
   let passed = true
   for (let attempt = 0; attempt < (bothDirections ? 12 : 1); attempt++) {
-    const r = await runScenario(name, cfg, { spawnWii: spawnPeer })
+    const r = await runScenario(name, cfg, { spawnWiistero: spawnPeer })
     passed &&= r.passed
     if (r.direction) seen.add(r.direction)
     if (!r.passed || !bothDirections || seen.size === 2) break

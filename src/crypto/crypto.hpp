@@ -18,7 +18,7 @@ inline Bytes randomBytes(size_t len) {
     randomBytes(b.data(), len);
     return b;
 }
-/// Adds extra entropy (e.g. from game input timing). Required quality guidance: see docs/wii.md.
+/// Adds extra entropy (e.g. from game input timing), for platforms without a hardware RNG (see docs/platforms.md).
 void addEntropy(const uint8_t* data, size_t len);
 
 Bytes sha256(const uint8_t* data, size_t len);

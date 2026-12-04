@@ -5,7 +5,7 @@
 namespace wiistero {
 
 /// Unix time in seconds as Wiistero sees it: the system clock plus the correction (see ClockConfig).
-/// Use it instead of time(): the Wii has no timezone, so its clock reads local time rather than UTC.
+/// Use it instead of time(): some consoles have no timezone, so their clock reads local time rather than UTC.
 int64_t unixTime();
 
 /// Sets the correction in seconds and stops relay-based clock learning. Same as ClockConfig::offsetSeconds,

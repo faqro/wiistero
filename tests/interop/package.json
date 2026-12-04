@@ -14,6 +14,7 @@
     "@trystero-p2p/core": "0.27.0",
     "@trystero-p2p/mqtt": "0.27.0",
     "@trystero-p2p/nostr": "0.27.0",
+    "@trystero-p2p/ws-relay": "0.27.0",
     "@roamhq/wrtc": "^0.10.0",
     "trystero": "0.27.0",
     "ws": "^8.18.0"

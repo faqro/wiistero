@@ -50,10 +50,10 @@ export const spawnPeer = (opts) => {
       const l = buf.slice(0, i).replace(/\r$/, '')
       buf = buf.slice(i + 1)
       lines.push(l)
-      if (debug) console.log('   [wii] ' + l)
+      if (debug) console.log('   [wiistero] ' + l)
     }
   })
-  child.stderr.on('data', d => { if (debug) process.stderr.write('   [wii:err] ' + d) })
+  child.stderr.on('data', d => { if (debug) process.stderr.write('   [wiistero:err] ' + d) })
   const exited = new Promise(res => child.on('exit', code => res(code)))
   return {
     child, lines, exited,

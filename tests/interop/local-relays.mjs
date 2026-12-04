@@ -1,4 +1,4 @@
-// Minimal local signaling servers for interoperability tests: a NIP-01 relay and an MQTT 3.1.1 broker,
+// Minimal local signaling servers for interoperability tests: a NIP-01 relay, an MQTT 3.1.1 broker and Trystero's ws-relay server,
 // both over WebSocket. The Nostr relay verifies event ids and BIP-340 signatures so that a Wiistero
 // peer cannot get away with malformed events.
 import { WebSocketServer } from 'ws'
@@ -174,4 +174,13 @@ export const startMqttBroker = async () => {
   await new Promise(r => http.listen(0, bindHost, r))
   const port = http.address().port
   return { url: `ws://127.0.0.1:${port}/mqtt`, stats, close: () => { wss.close(); http.close() } }
+}
+
+/** Starts Trystero's own ws-relay server (the reference implementation from @trystero-p2p/ws-relay). */
+export const startWsRelay = async () => {
+  const { createWsRelayServer } = await import('@trystero-p2p/ws-relay/server')
+  const server = createWsRelayServer({ port: 0, host: bindHost })
+  await server.ready
+  const { port } = server.address()
+  return { url: `ws://127.0.0.1:${port}`, stats: { badEvents: 0 }, close: () => server.close() }
 }
