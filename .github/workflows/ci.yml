@@ -25,7 +25,6 @@ jobs:
       nullplatform: ${{ steps.filter.outputs.nullplatform }}
       tooling: ${{ steps.filter.outputs.tooling }}
       protocol: ${{ steps.filter.outputs.protocol }}
-      platform_inputs: ${{ steps.filter.outputs.platform_inputs }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -61,12 +60,6 @@ jobs:
               - 'src/crypto/**'
               - 'tests/interop/**'
               - 'tests/fixtures/**'
-            platform_inputs:
-              - 'src/**'
-              - 'include/**'
-              - 'cmake/**'
-              - 'CMakeLists.txt'
-              - 'VERSION'
 
   layering:
     # Seconds: the core names no platform and includes no OS header.
@@ -140,7 +133,10 @@ jobs:
           WIISTERO_PEER: ${{ github.workspace }}/build/tests/interop/${{ matrix.os == 'windows-latest' && 'Release/wiistero_interop_peer.exe' || 'wiistero_interop_peer' }}
       - name: Hardware-test workflow rehearsal (desktop agent)
         working-directory: tests/hardware
-        run: node rehearse.mjs --quick --max-seconds 600
+        # The orchestrator uses the interop scenarios and their npm packages, which the interop step above may have skipped.
+        run: |
+          npm install --prefix ../interop
+          node rehearse.mjs --quick --max-seconds 600
         env:
           WIISTERO_AGENT: ${{ github.workspace }}/build/tests/hardware/${{ matrix.os == 'windows-latest' && 'Release/wiistero_hwtest_agent.exe' || 'wiistero_hwtest_agent' }}
       - name: Stage the pre-built pack
@@ -229,19 +225,9 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
 
-  canary-homebrew:
-    # A change to what platform modules build against must still build the first-party consoles. The reusable workflow
-    # lives in wiistero-homebrew (public, so no token is needed).
-    needs: changes
-    if: needs.changes.outputs.platform_inputs == 'true'
-    uses: faqro/wiistero-homebrew/.github/workflows/canary.yml@main
-    with:
-      core_repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-      core_ref: ${{ github.sha }}
-
   ci-required:
     if: always()
-    needs: [changes, layering, hosted, uwp, null-platform, canary-homebrew]
+    needs: [changes, layering, hosted, uwp, null-platform]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed

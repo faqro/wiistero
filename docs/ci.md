@@ -15,7 +15,6 @@ protection: it passes when every job that ran passed and ignores jobs that were 
 | `hosted` interop step | protocol-relevant paths (`src/protocol`, `signaling`, `webrtc`, `core`, `crypto`, `tests/interop`, `tests/fixtures`) or `platforms/hosted/` | the interop and robustness suites against unmodified Trystero 0.27.0 |
 | `uwp` (x64, ARM64) | core, `platforms/hosted/`, `platforms/uwp/`, `tests/consumer-uwp/` | builds the library in the UWP environment (`ilammy/msvc-dev-cmd` with `uwp: true`), the pack, and links an AppContainer DLL against it; nothing can run |
 | `null-platform` | core or `platforms/null/` | build + unit tests with the `null` module: the core needs no real platform |
-| `canary-homebrew` | files that platform modules build against (`src/`, `include/`, `cmake/`, `CMakeLists.txt`, `VERSION`) | builds the Wii and 3DS modules from wiistero-homebrew's `main` against the proposed core change (below) |
 | `ci-required` | always | aggregates the above |
 
 ### wiistero-homebrew (`.github/workflows/ci.yml`)
@@ -39,10 +38,10 @@ tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_T
 **wiistero-homebrew** (`release.yml`, `core-bump.yml`): the Wii and 3DS are built and released together, automatically:
 
 1. `core-bump.yml` runs when the core dispatches `core-release` and every six hours (it polls `git ls-remote` on the core, so it works
-   without any token on the core's side). When there is a newer core release than `core.lock` names, it opens a pull request that updates
-   `core.lock` and `VERSION`, and enables auto-merge (needs *Allow auto-merge* and a branch protection rule requiring `ci-required`;
-   optionally a `BUMP_TOKEN` secret so the PR triggers CI).
-2. CI builds both consoles on that pull request. When it passes the PR merges. Nothing is released yet.
+   without any token on the core's side). When there is a newer core release than `core.lock` names, it pushes a branch that updates
+   `core.lock` and `VERSION`.
+2. The same workflow builds both consoles on that branch, once. Only when both builds pass does it open the pull request and merge it
+   (this needs the repository setting that lets Actions create pull requests, or a `BUMP_TOKEN` secret). Nothing is released yet.
 3. You publish a GitHub release in wiistero-homebrew whose tag is `v<VERSION>` (pre-release for a/b/rc). `release.yml` runs **only** on that
    event (or by hand for an existing tag): it checks the tag matches `VERSION` and `core.lock`, builds both targets (`build.yml`), creates the
    packs with the core's `scripts/make_pack.py` (core tooling at the pinned tag), attests them and attaches the packs for `wii-ppc` and
@@ -51,17 +50,16 @@ tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_T
 
 Because the console packs' version equals the core's, a game moves from one release to the next by changing a tag.
 
-### Cross-repository canary
+### Console builds are not part of the core's CI
 
-The core's `canary-homebrew` job calls `faqro/wiistero-homebrew/.github/workflows/canary.yml@main` (a reusable workflow in a public repository,
-no token needed). It checks out homebrew's `main` and the core commit under test and builds both consoles with
-`-DWIISTERO_CORE_DIR=<that checkout>`, so a core pull request that breaks the Wii or 3DS build fails before it merges. The same workflow can be
-started by hand with a core repository and ref.
+The core's CI builds no console. A core change reaches the Wii and 3DS only through wiistero-homebrew: its `core-bump` workflow builds both consoles once,
+on the branch that moves `core.lock` to the new core release, before it opens (and merges) the pull request. To try a core change against a
+console earlier, build wiistero-homebrew locally with `-DWIISTERO_CORE_DIR=<your core checkout>`.
 
 ## One-time repository setup (for maintainers)
 
 * wiistero: nothing besides optionally the `DOWNSTREAM_DISPATCH_TOKEN` secret (a fine-grained token that can dispatch events to wiistero-homebrew).
-* wiistero-homebrew: enable *Allow auto-merge*; protect `main` with the required check `ci-required`; optionally add the `BUMP_TOKEN` secret.
+* wiistero-homebrew: allow Actions to create pull requests (Settings > Actions > General) or add a `BUMP_TOKEN` secret; `ci-required` can be the required check on `main` (it passes for the bump branch, which `ci.yml` skips).
 * Both: Actions must be allowed to create releases and attestations (default for public repositories).
 * Workflows reference actions by major version (`actions/checkout@v4`, ...); pin them by commit SHA with Dependabot/Renovate if you want immutable references.
 
