@@ -2,7 +2,7 @@
 
 **A native C++ networking library for games that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
 
-A browser app using the unmodified `trystero` (Nostr), `@trystero-p2p/mqtt` or `@trystero-p2p/ws-relay` npm package and a game built with Wiistero can share a room. One shared C++ core; everything operating-system specific is a *platform module* behind a small Platform SPI ([docs/platforms.md](docs/platforms.md)). This repository contains the core and the **hosted** platform (Windows, Linux, macOS); the Nintendo Wii and 3DS platforms live in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew), and any other platform can live in any repository (see [Platforms](#platforms)).
+A browser app using the unmodified `trystero` (Nostr) or the `@trystero-p2p/mqtt`, `ws-relay`, `supabase`, `torrent` or `firebase` npm package and a game built with Wiistero can share a room. One shared C++ core; everything operating-system specific is a *platform module* behind a small Platform SPI ([docs/platforms.md](docs/platforms.md)). This repository contains the core, the **hosted** platform (Windows, Linux, macOS) and the **uwp** platform (Windows UWP); the Nintendo Wii and 3DS platforms live in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew), and any other platform can live in any repository (see [Platforms](#platforms)).
 
 ```cpp
 #include <wiistero/wiistero.hpp>
@@ -34,7 +34,7 @@ room->leave();
 
 | | |
 | --- | --- |
-| Protocol compatibility with Trystero 0.27.0 (Nostr, MQTT and ws-relay signaling, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on hosted platforms (Windows/MinGW and Linux/GCC) |
+| Protocol compatibility with Trystero 0.27.0 (Nostr, MQTT, ws-relay, Supabase, Torrent and Firebase signaling, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on hosted platforms (Windows/MinGW and Linux/GCC) |
 | Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
 | Nintendo Wii and 3DS | In [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (built and published together). Both build with the complete WebRTC stack and passed the interop scenarios in Dolphin / Azahar; **not yet run on real hardware** (see that repository's `docs/`) |
 | Pre-built packs | Hosted packs (`windows-x64`, `linux-x64-gnu`) are built by this repository's release workflow; console packs by wiistero-homebrew |
@@ -75,7 +75,7 @@ get the same pack the release workflow publishes (`build/pack/stage`); [CMakePre
 `hosted-debug` and `null` presets.
 
 Requirements: CMake ≥ 3.21 and a C++17 compiler (GCC/Clang/MSVC). The platform is a module chosen by whoever configures the
-build, never by the core: the **hosted** module (Windows/Linux/macOS) is the default, `-DWIISTERO_PLATFORM=null` builds without
+build, never by the core: the **hosted** module (Windows/Linux/macOS) is the default, `-DWIISTERO_PLATFORM=uwp` builds for the Universal Windows Platform, `-DWIISTERO_PLATFORM=null` builds without
 any network, and `-DWIISTERO_PLATFORM_MODULE_DIR=<dir>` builds with a module from anywhere (another repository, a private checkout).
 For the Nintendo consoles use [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew), which pulls this core in itself.
 Options: `WIISTERO_FETCH_DEPS=OFF` to provide your own mbedTLS/libdatachannel targets, `WIISTERO_BUILD_WEBRTC=OFF` for a
@@ -86,9 +86,9 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 | Platform | Status | Location |
 | --- | --- | --- |
 | Windows (`hosted`) | ✅ | core |
-| Windows UWP (`hosted`) | 🚧 | core |
+| Windows UWP (`uwp`) | ⚠️ | core |
 | Linux (`hosted`) | ✅ | core |
-| macOS (`hosted`) | 🚧 | core |
+| macOS (`hosted`) | ⚠️ | core |
 | Nintendo Wii (`wii-ppc`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Nintendo 3DS (`3ds-armv6k`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
@@ -101,6 +101,8 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 
 ✅ fully functional · ⚠️ working with known problems · ❌ not working · 🚧 coming soon
 
+macOS (arm64, Intel and universal) and Windows UWP (x64, ARM64) are implemented and build in CI, but their binaries have not been run on real hardware yet, hence ⚠️: [docs/platforms.md](docs/platforms.md) lists what is verified and what is not.
+
 ## What you get
 
 * **Room API**: `Client` / `Room` / `Action` / `RequestAction`, `getSelf/getPeers/getUsers/ping/leave`, events
@@ -108,8 +110,10 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 * **Actions**: text, JSON and binary payloads, broadcast and targeted sends, metadata, progress, receive gates,
   cancellation, chunked transfers up to the configured limit, request/response.
 * **Signaling**: Nostr (30 default relays, same per-app selection as Trystero), MQTT-over-WebSocket (4 default brokers) and
-  ws-relay (self-hosted, `RelayConfig::urls` required), `ws://` and `wss://` with
-  certificate verification, automatic reconnect with back-off.
+  ws-relay (self-hosted, `RelayConfig::urls` required), Supabase (Realtime broadcast), Torrent (WebTorrent trackers),
+  Firebase (Realtime Database over REST + SSE) and a **custom** strategy (`RelayConfig::customFactory`: your own
+  `TopicTransport` for any backend); `ws://` and `wss://` with certificate verification, automatic reconnect with back-off.
+  IPFS is not implemented (Trystero's package stops at 0.26.0).
 * **Security**: AES-256-GCM signaling encryption, optional PBKDF2 room passwords, ECDSA P-256 endpoint and user
   identities, DTLS-bound dual-signature handshake – a peer is invisible until verified. User identities import/export in
   Trystero's `trystero_uk_…` format and persist via `identityPath`.
@@ -159,9 +163,9 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 ```
 include/wiistero/   public headers (+ spi/: the Platform SPI for platform modules, version.hpp.in)
 src/core            room logic, peer sessions, public API       src/protocol  topics, crypto glue, identity, handshake, v3 action frames
-src/signaling       WebSocket+TLS, Nostr, MQTT, ws-relay        src/webrtc    libdatachannel backend + Trystero peer semantics
+src/signaling       WebSocket+TLS, Nostr, MQTT, ws-relay, Supabase, Torrent, Firebase, custom   src/webrtc    libdatachannel backend + Trystero peer semantics
 src/crypto          mbedTLS wrappers (AES-GCM, PBKDF2, ECDSA, BIP-340)     src/platform  the core's view of the active platform
-platforms/          hosted/ (Windows, Linux, macOS) and null/ (no network): platform modules, see docs/platforms.md
+platforms/          hosted/ (Windows, Linux, macOS), uwp/ (Windows UWP) and null/ (no network): platform modules, see docs/platforms.md
 cmake/              platform loader, version parsing, pack staging (WiisteroPack), fetch helper (WiisteroFetch), dependency patches
 scripts/            version tooling, pack builder, layering lint
 tests/              unit, golden fixtures, interop + robustness against real Trystero, hardware/ (test kit), bench/, consumer*/

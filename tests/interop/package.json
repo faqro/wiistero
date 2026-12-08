@@ -12,13 +12,14 @@
     "@noble/secp256k1": "^3.2.0",
     "@roamhq/wrtc": "^0.10.0",
     "@trystero-p2p/core": "0.27.0",
+    "@trystero-p2p/firebase": "^0.27.0",
     "@trystero-p2p/mqtt": "0.27.0",
     "@trystero-p2p/nostr": "0.27.0",
+    "@trystero-p2p/supabase": "^0.27.0",
+    "@trystero-p2p/torrent": "^0.27.0",
     "@trystero-p2p/ws-relay": "0.27.0",
-    "@roamhq/wrtc": "^0.10.0",
+    "bittorrent-tracker": "^11.2.3",
     "trystero": "0.27.0",
     "ws": "^8.18.0"
   }
 }
-
-

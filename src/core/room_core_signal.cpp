@@ -6,6 +6,7 @@
 #include "protocol/trystero.hpp"
 #include "utils/util.hpp"
 #include "wiistero/log.hpp"
+#include "wiistero/transports/custom.hpp"
 
 namespace wiistero {
 namespace detail {
@@ -93,6 +94,7 @@ void RoomCore::start() {
     wire_ = std::make_unique<protocol::ActionWire>(deps);
     setupInternalActions();
 
+    if (cfg_.strategy == SignalingStrategy::Torrent) cfg_.trickleIce = false; // offers are advertised complete (Trystero's torrent default)
     if (cfg_.strategy == SignalingStrategy::Nostr) {
         signer_ = std::make_shared<crypto::SchnorrKey>();
         if (!crypto::schnorrKeygen(*signer_)) {
@@ -146,19 +148,53 @@ void RoomCore::emitError(const std::string& code, const std::string& message, co
 
 void RoomCore::setupRelays() {
     std::vector<std::string> urls = cfg_.relay.urls;
-    if (urls.empty()) {
-        if (cfg_.strategy == SignalingStrategy::Nostr) {
+    switch (cfg_.strategy) {
+    case SignalingStrategy::Nostr:
+        if (urls.empty()) {
             uint32_t n = cfg_.relay.redundancy ? cfg_.relay.redundancy : 5;
             urls = util::shuffleSeeded(defaultNostrRelays(), util::hash32(cfg_.appId));
             if (urls.size() > n) urls.resize(n);
-        } else if (cfg_.strategy == SignalingStrategy::MQTT) {
+        }
+        break;
+    case SignalingStrategy::MQTT:
+        if (urls.empty()) {
             uint32_t n = cfg_.relay.redundancy ? cfg_.relay.redundancy : 4;
             urls = defaultMqttBrokers();
             if (urls.size() > n) urls.resize(n);
-        } else {
+        }
+        break;
+    case SignalingStrategy::Torrent:
+        if (urls.empty()) {
+            uint32_t n = cfg_.relay.redundancy ? cfg_.relay.redundancy : 3;
+            urls = defaultTorrentTrackers();
+            if (urls.size() > n) urls.resize(n);
+        }
+        break;
+    case SignalingStrategy::Supabase:
+        // One Realtime connection: the project URL is the appId.
+        if (cfg_.relay.supabaseKey.empty()) {
+            emitError("relay-failed", "the Supabase strategy needs RelayConfig::supabaseKey (the project's anon key)");
+            return;
+        }
+        urls = {cfg_.appId};
+        break;
+    case SignalingStrategy::Firebase:
+        urls = {cfg_.appId};
+        break;
+    case SignalingStrategy::Custom:
+        if (!cfg_.relay.customFactory) {
+            emitError("relay-failed", "the Custom strategy needs RelayConfig::customFactory");
+            return;
+        }
+        if (urls.empty()) urls = {""};
+        break;
+    case SignalingStrategy::WsRelay:
+    default:
+        if (urls.empty()) {
             emitError("relay-failed", "this signaling strategy has no default relays: set RelayConfig::urls");
             return;
         }
+        break;
     }
     std::weak_ptr<RoomCore> weak = weak_from_this();
     slots_.resize(urls.size());
@@ -171,12 +207,30 @@ void RoomCore::setupRelays() {
         case SignalingStrategy::WsRelay:
             slot.relay = signaling::makeWsRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect);
             break;
+        case SignalingStrategy::Supabase:
+            slot.relay = signaling::makeSupabaseRelay(cfg_.appId, cfg_.relay.supabaseKey, cfg_.tls, cfg_.relay.automaticReconnect);
+            break;
+        case SignalingStrategy::Firebase:
+            slot.relay = signaling::makeFirebaseRelay(cfg_.appId, cfg_.relay.firebasePath.empty() ? "__trystero__" : cfg_.relay.firebasePath,
+                                                      cfg_.relay.firebaseAuth, selfId_, cfg_.tls, cfg_.relay.automaticReconnect);
+            break;
+        case SignalingStrategy::Torrent:
+            slot.relay = signaling::makeTorrentRelay(urls[i], selfId_, cfg_.tls, cfg_.relay.automaticReconnect);
+            break;
+        case SignalingStrategy::Custom:
+            slot.relay = signaling::makeCustomRelay(urls[i], cfg_.relay.customFactory(urls[i]));
+            break;
         case SignalingStrategy::MQTT:
         default:
             slot.relay = signaling::makeMqttRelay(urls[i], cfg_.tls, cfg_.relay.automaticReconnect);
             break;
         }
-        slot.relay->setWarnOnFailure(cfg_.relay.warnOnRelayFailure);
+        if (slot.relay->advertisesOffers()) {
+            slot.relay->offerSource = [weak](std::function<void(std::vector<signaling::Relay::PooledOffer>)> cb) {
+                if (auto self = weak.lock()) self->collectPoolOffers(std::move(cb));
+                else cb({});
+            };
+        }        slot.relay->setWarnOnFailure(cfg_.relay.warnOnRelayFailure);
         std::string url = urls[i];
         slot.relay->onState = [weak, url](RelayState s) {
             if (auto self = weak.lock()) {
@@ -222,8 +276,14 @@ void RoomCore::queueAnnounce(size_t i, uint64_t gen) {
     slot.relay->publish(rootTopic_, j.dump(), true);
     int attempt = slot.attempts++;
     uint64_t delay = kSteadyAnnounceMs;
-    if (attempt < 3) delay = std::min<uint64_t>(delay, kWarmupMs[attempt]);
-    else if (attempt == 3) delay = std::min<uint64_t>(delay, kAnnounceIntervalMs);
+    if (uint64_t serverMs = slot.relay->announceIntervalMs()) {
+        // Tracker strategies: the server sets the interval; only the warm-up applies (Trystero's numeric announce result).
+        delay = serverMs;
+        if (attempt < 3) delay = std::min<uint64_t>(delay, kWarmupMs[attempt]);
+    } else {
+        if (attempt < 3) delay = std::min<uint64_t>(delay, kWarmupMs[attempt]);
+        else if (attempt == 3) delay = std::min<uint64_t>(delay, kAnnounceIntervalMs);
+    }
     std::weak_ptr<RoomCore> weak = weak_from_this();
     slot.announceTimer = engine_.schedule(delay, [weak, i, gen] {
         if (auto self = weak.lock()) {
@@ -246,6 +306,9 @@ void RoomCore::requeueAnnounce() {
 
 void RoomCore::scheduleReannounce() {
     if (cfg_.passive || reannounceTimer_ || phase_ != Phase::Active) return;
+    bool any = false;
+    for (auto& s : slots_) any = any || s.relay->reannounceOnDisconnect();
+    if (!any) return;
     std::weak_ptr<RoomCore> weak = weak_from_this();
     reannounceTimer_ = engine_.schedule(0, [weak] {
         if (auto self = weak.lock()) {
@@ -441,6 +504,10 @@ void RoomCore::reportDecryptErr(const std::string& peerId, const std::string& st
 }
 
 std::shared_ptr<webrtc::Peer> RoomCore::createPeer(bool initiator, const std::string& remoteId) {
+    return createPeer(initiator, std::make_shared<std::string>(remoteId));
+}
+
+std::shared_ptr<webrtc::Peer> RoomCore::createPeer(bool initiator, std::shared_ptr<std::string> remoteIdRef) {
     webrtc::PeerOptions o;
     o.rtc.iceServers = webrtc::resolveIceServers(cfg_.ice);
     o.rtc.relayOnly = cfg_.ice.relayOnly;
@@ -452,11 +519,11 @@ std::shared_ptr<webrtc::Peer> RoomCore::createPeer(bool initiator, const std::st
     o.expectsStun = !o.expectsTurn && hasUrlScheme(o.rtc.iceServers, "stun:", "stuns:");
     auto peer = webrtc::Peer::create(initiator, std::move(o), engine_);
     std::weak_ptr<RoomCore> weak = weak_from_this();
-    peer->onConnectionState([weak, remoteId](webrtc::PcState s) {
+    peer->onConnectionState([weak, remoteIdRef](webrtc::PcState s) {
         auto self = weak.lock();
         if (!self || self->phase_ == Phase::Left) return;
         ConnectionStateEvent ev;
-        ev.peerId = remoteId;
+        ev.peerId = *remoteIdRef;
         switch (s) {
         case webrtc::PcState::New: ev.state = ConnectionState::New; break;
         case webrtc::PcState::Connecting: ev.state = ConnectionState::Connecting; break;
@@ -948,6 +1015,7 @@ void RoomCore::handleCandidate(const std::string& peerId, const std::string& can
 
 void RoomCore::handleAnswer(const std::string& peerId, const std::string& answer, const std::string& offerId) {
     if (offerId.empty()) return;
+    if (handlePooledAnswer(peerId, answer, offerId)) return;
     PeerState* st = findState(peerId);
     if (!st || st->out != PeerState::Out::Advertising || st->outOfferId != offerId || !st->outPeer || st->outPeer->isDead())
         return;
@@ -961,6 +1029,131 @@ void RoomCore::handleAnswer(const std::string& peerId, const std::string& answer
     offerPeer->signal({"answer", plain});
 }
 
+// ---------------------------------------------------------------- advertised offers
+// Tracker strategies (Torrent) do not wait for an announcement: every announce carries a freshly prepared SDP offer, and
+// whichever peer answers it claims it (Trystero's createStrategy offer pool). The offer is not tied to a peer until then.
+
+namespace {
+constexpr size_t kOffersPerAnnounce = 1;
+constexpr uint64_t kPoolOfferRetentionMs = 120000;
+constexpr size_t kPoolOfferIdSize = 20;
+} // namespace
+
+std::vector<signaling::Relay::PooledOffer> RoomCore::poolSnapshot() const {
+    std::vector<signaling::Relay::PooledOffer> out;
+    for (auto& kv : offerPool_) out.push_back({kv.first, kv.second.encryptedOffer});
+    return out;
+}
+
+void RoomCore::prunePool() {
+    uint64_t now = engine_.nowMs();
+    std::vector<std::shared_ptr<webrtc::Peer>> expired;
+    for (auto it = offerPool_.begin(); it != offerPool_.end();) {
+        if (util::elapsedMs(now, it->second.createdAt) > kPoolOfferRetentionMs || !it->second.peer || it->second.peer->isDead()) {
+            expired.push_back(it->second.peer);
+            it = offerPool_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto& p : expired) destroyAlive(p);
+}
+
+void RoomCore::clearPool() {
+    std::vector<std::shared_ptr<webrtc::Peer>> peers;
+    if (poolPending_) peers.push_back(poolPending_);
+    poolPending_.reset();
+    for (auto& kv : offerPool_) peers.push_back(kv.second.peer);
+    offerPool_.clear();
+    auto waiters = std::move(poolWaiters_);
+    poolWaiters_.clear();
+    for (auto& p : peers) destroyAlive(p);
+    for (auto& w : waiters) w({});
+}
+
+void RoomCore::collectPoolOffers(std::function<void(std::vector<signaling::Relay::PooledOffer>)> cb) {
+    if (phase_ != Phase::Active || cfg_.passive) {
+        cb({});
+        return;
+    }
+    prunePool();
+    if (offerPool_.size() >= kOffersPerAnnounce) {
+        cb(poolSnapshot());
+        return;
+    }
+    poolWaiters_.push_back(std::move(cb));
+    if (poolGenerating_) return;
+    poolGenerating_ = true;
+    auto remote = std::make_shared<std::string>();
+    auto peer = createPeer(true, remote);
+    poolPending_ = peer;
+    std::string offerId = util::genId(kPoolOfferIdSize);
+    std::weak_ptr<RoomCore> weak = weak_from_this();
+    std::weak_ptr<webrtc::Peer> weakPeer = peer;
+    peer->getOffer([weak, weakPeer, remote, offerId](std::optional<webrtc::Signal> offer) {
+        auto self = weak.lock();
+        auto peer = weakPeer.lock();
+        if (!self) return;
+        self->poolGenerating_ = false;
+        self->poolPending_.reset();
+        auto waiters = std::move(self->poolWaiters_);
+        self->poolWaiters_.clear();
+        if (self->phase_ == Phase::Active && peer && offer && offer->type == "offer") {
+            PoolEntry e;
+            e.peer = peer;
+            e.remoteId = remote;
+            e.encryptedOffer = protocol::encryptSignal(self->key_, offer->sdp, protocol::signalAad("offer", self->selfId_, offerId));
+            e.createdAt = self->engine_.nowMs();
+            self->offerPool_[offerId] = std::move(e);
+            auto drop = [weak, weakPeer, offerId] {
+                auto s = weak.lock();
+                auto p = weakPeer.lock();
+                if (!s || !p) return;
+                auto it = s->offerPool_.find(offerId);
+                if (it != s->offerPool_.end() && it->second.peer == p) s->offerPool_.erase(it);
+            };
+            peer->onClose(drop);
+            peer->onError([drop](const std::string&) { drop(); });
+        } else {
+            self->destroyAlive(peer);
+        }
+        auto list = self->poolSnapshot();
+        for (auto& w : waiters) w(list);
+    });
+}
+
+bool RoomCore::handlePooledAnswer(const std::string& peerId, const std::string& answer, const std::string& offerId) {
+    auto it = offerPool_.find(offerId);
+    if (it == offerPool_.end()) return false;
+    PoolEntry entry = std::move(it->second);
+    offerPool_.erase(it);
+    std::weak_ptr<RoomCore> weak = weak_from_this();
+    // Replenish the pool right away so the next announce carries a new offer.
+    engine_.schedule(0, [weak] {
+        if (auto self = weak.lock()) self->requeueAnnounce();
+    });
+    auto peer = entry.peer;
+    if (!peer || peer->isDead()) return true;
+    std::string plain;
+    if (!protocol::decryptSignal(key_, answer, protocol::signalAad("answer", peerId, offerId), plain)) {
+        destroyAlive(peer);
+        reportDecryptErr(peerId, "answer");
+        return true;
+    }
+    PeerState& state = getState(peerId);
+    if (state.connected || state.out == PeerState::Out::Answered ||
+        (state.in == PeerState::In::Answering && state.inPeer && !state.inPeer->isDead() && selfId_ > peerId)) {
+        destroyAlive(peer);
+        return true;
+    }
+    if (state.in == PeerState::In::Answering) clearAnswering(state, state.inPeer);
+    resetOfferState(state);
+    *entry.remoteId = peerId;
+    transitionOutboundToAnswered(state, peerId, peer, offerId);
+    bindOfferPeerHandlers(peerId, peer, false, offerId);
+    peer->signal({"answer", plain});
+    return true;
+}
 void RoomCore::transitionOutboundToAnswered(PeerState& state, const std::string& peerId,
                                             const std::shared_ptr<webrtc::Peer>& peer, const std::string& offerId) {
     std::vector<webrtc::Signal> buffered;

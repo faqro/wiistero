@@ -71,9 +71,9 @@ are no longer listed; the numbering is kept.)
 | G3 | **External platforms** | A platform module can live in a third-party repo, be public or private (NDA), and still plug into the same build, release and engine-SDK flow. *Remaining:* the template repository, the conformance suite, the resolver CLI and the restricted-platform guide. |
 | G5 | **Wide platform coverage** | Windows (x64, ARM64, x86), macOS (arm64, x86_64, universal), Linux (x64, arm64, arm32, x86, riscv64; glibc and musl), Android, iOS/tvOS/visionOS, WebAssembly, PS Vita, PS3, PSP, plus a documented path for consoles under NDA. Windows x64 and Linux x64 packs exist today. |
 | G6 | **Engine SDKs** | Unity, Unreal, Godot, GameMaker and MonoGame can use Wiistero, and the right pack (right platform module, right ABI) is selected **automatically** from the engine's build target. |
-| G7 | **More of Trystero's protocol** | State sync, roles, scaling and media are added as opt-in features, and **every signaling strategy Trystero ships (Torrent, Supabase, Firebase and custom ones, in addition to Nostr, MQTT and ws-relay) becomes available** so a game built on Wiistero can join rooms of a game that uses any of them (G10). |
+| G7 | **More of Trystero's protocol** | State sync, roles, scaling and media are added as opt-in features, and every signaling strategy Trystero 0.27.0 ships is available (done: Nostr, MQTT, ws-relay, Supabase, Torrent, Firebase and custom ones; IPFS is not, see Wave B), so a game built on Wiistero can join rooms of a game that uses any of them (G10). |
 | G8 | **No regression on constrained devices** | The Wii and 3DS builds keep their size, memory use and CPU cost within a measured budget (see [section 10](#10-performance-guardrails-for-constrained-platforms)). |
-| G10 | **Strategy parity for existing Trystero games** | A game that uses Trystero with Supabase, Firebase, Torrent or another strategy can have a Wiistero (native/console/engine) client in the same rooms by choosing the same strategy and configuration ([9.2](#92-roadmap-by-wave-each-wave-is-independently-releasable), Wave B). |
+| G10 | **Strategy parity for existing Trystero games** | A game that uses Trystero with Supabase, Firebase, Torrent or another strategy can have a Wiistero (native/console/engine) client in the same rooms by choosing the same strategy and configuration (implemented for every strategy except IPFS, [9.2](#92-roadmap-by-wave-each-wave-is-independently-releasable)). |
 | G11 | **Interoperability with Trystero is a standing requirement** | Everything in this plan, including every refactor, optimization, new platform and new feature, must keep Wiistero interoperable with Trystero **as it is today** (the pinned 0.27.0 packages and their published behavior). See [3.6](#36-the-interoperability-contract). |
 | G12 | **A faster core** | Where possible the shared core is optimized (CPU, allocations, wake-ups, memory), measured and gated; every platform benefits, constrained ones most ([10.3](#103-core-optimization-backlog)). |
 
@@ -128,7 +128,7 @@ What is still limiting, from the repository as it is now (findings already resol
 | C4 | **Crypto is a concrete mbedTLS wrapper** (`crypto/crypto.cpp`) with no provider seam. PBKDF2 (600 000 iterations) blocks a worker thread (now about 1.8x faster, still about 57 s per password room on a 3DS emulator by the older measurement). | No path to platform-native or asynchronous crypto (WebCrypto, CommonCrypto, CNG), no way to avoid blocking. |
 | C5 | **Room logic is large and monolithic**: `room_core_signal.cpp`, `room_core_peers.cpp`, `api.cpp`, one `room_core.hpp`. `Engine` (task queue, timers, tickers, worker thread) lives in the same header as the room shared state. | Adding state sync, roles and scaling to this structure would grow it further and put hot-path code next to cold-path code. |
 | C6 | **The library is still one CMake target.** `wiistero` globs every source directory; there are no per-layer targets, so layering is enforced only by the lint, not by the compiler. | Components cannot be built or tested in isolation. |
-| C10 | **Protocol coverage is a subset** (see `docs/protocol/compatibility.md`): no `makeState`/`makeUserState`, roles, `scale()`, media, the Torrent/Supabase/Firebase strategies, self-certifying room IDs. | Peers using those features are only partly supported. |
+| C10 | **Protocol coverage is a subset** (see `docs/protocol/compatibility.md`): no `makeState`/`makeUserState`, roles, `scale()`, media, the IPFS strategy, self-certifying room IDs. | Peers using those features are only partly supported. |
 
 What is already good and must be preserved: the one-way dependency intent in `docs/protocol/overview.md`, the
 `webrtc::RtcConnection` / `RtcFactory` abstraction in `src/webrtc/webrtc_backend.hpp`, the `core::Executor` interface,
@@ -266,7 +266,7 @@ capability is a CMake option that adds or omits whole source files and defines a
 | Option | `lite` (constrained devices; the default profile of the Wii and 3DS) | `standard` (default hosted) | `full` |
 | --- | --- | --- | --- |
 | `WIISTERO_STRATEGY_NOSTR`, `_MQTT` | ON | ON | ON |
-| `WIISTERO_STRATEGY_WSRELAY`, `_SUPABASE` | OFF (enable per game as a `lite+<strategy>` variant; ws-relay is currently always compiled in, see open question 7) | ON | ON |
+| `WIISTERO_STRATEGY_WSRELAY`, `_SUPABASE` | OFF (enable per game as a `lite+<strategy>` variant; every strategy is currently always compiled in, see open question 7) | ON | ON |
 | `WIISTERO_STRATEGY_FIREBASE`, `_TORRENT` | OFF (variant on request) | OFF (opt in) | ON |
 | `WIISTERO_FEATURE_STATE` (makeState / makeUserState) | OFF (opt-in, see section 10) | ON | ON |
 | `WIISTERO_FEATURE_ROLES` | OFF | ON | ON |
@@ -456,10 +456,11 @@ support level in its README.
 | --- | --- | --- | --- |
 | `windows-x64` | 1 | core/hosted | MSVC and MinGW-w64 (UCRT) packs. (A pack is published today.) |
 | `linux-x64-gnu` | 1 | core/hosted | Built in an old-glibc container (baseline glibc 2.28) for broad compatibility. (A pack is published today, built on the runner's glibc.) |
-| `macos-arm64` | 1 | core/hosted | Deployment target 11.0 (verify against engine minimums). Not built yet. |
+| `macos-arm64` | 1 | core/hosted | Deployment target 11.0 (verify against engine minimums). Implemented and built in CI; waiting for the first green CI run and a release. |
 | `windows-arm64`, `windows-x86` | 2 | core/hosted | Native Windows-on-ARM runner **(verify)**; x86 cross-built. |
 | `linux-arm64-gnu`, `linux-x64-musl`, `linux-arm64-musl` | 2 | core/hosted | Native arm64 runner **(verify)**; musl via Alpine container. |
-| `macos-x64`, `macos-universal` | 2 | core/hosted | Universal pack = `lipo` of arm64 + x64. |
+| `macos-x64`, `macos-universal` | 2 | core/hosted | Implemented. The universal pack is one fat build (`CMAKE_OSX_ARCHITECTURES=arm64;x86_64`), not a `lipo` of two packs. |
+| `windows-uwp-x64`, `windows-uwp-arm64` | 2 | core/uwp | Implemented as the `uwp` module (static libraries for the AppContainer, linked into a UWP app). The ARM64 pack is cross-built and best effort. Nothing can run without a package: the check is a link test against the pack. |
 | `linux-armv7-gnueabihf`, `linux-x86-gnu`, `linux-riscv64-gnu` | 3 | core/hosted | Cross builds in containers; tests under `qemu-user`. |
 | `android-arm64-v8a`, `-armeabi-v7a`, `-x86_64`, `-x86` | 2 | `wiistero-mobile` | NDK LTS; instrumentation tests on an emulator. |
 | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim`, `tvos-*`, `visionos-*`, `maccatalyst-*` | 2 | `wiistero-mobile` | Delivered as one xcframework plus per-slice packs. |
@@ -471,7 +472,7 @@ support level in its README.
 
 ### 5.2 Hosted desktop (core): remaining work
 
-The hosted module builds and is tested on Windows (MinGW) and Linux. Still to do:
+The hosted module builds and is tested on Windows (MinGW) and Linux; the macOS and UWP modules are implemented and built in CI (the OS-specific code is split into `net_*` / `trust_*` files, see [docs/platforms.md](docs/platforms.md)). Still to do:
 
 * **Technology:** CMake ≥ 3.25 with presets; MSVC 2022 (`/MT` and `/MD` static-library flavors) and MinGW-w64 UCRT on
   Windows; Apple clang on macOS; GCC/clang on Linux. A single shared library `wiistero.dll/.so/.dylib` exposing **only the C ABI**
@@ -480,9 +481,6 @@ The hosted module builds and is tested on Windows (MinGW) and Linux. Still to do
   (`ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-latest`, `windows-11-arm`, `macos-15`, `macos-15-intel` **(verify
   availability and labels)**); the rest cross-compile (`zig cc` or distro cross toolchains inside containers) and test
   with `qemu-user` binfmt. macOS universal packs are assembled with `lipo`.
-* **OS differences in `platforms/hosted/`:** today one file holds the Winsock and POSIX paths. Split it into `net_win32.cpp`,
-  `net_posix.cpp`, `trust_win32.cpp` (CryptoAPI export of the ROOT store) and `trust_posix.cpp` (file locations, macOS via
-  `SecTrustCopyAnchorCertificates` where available).
 * **Distribution detail:** Linux packs are `manylinux`-style (built in an old-glibc image) and, optionally, fully static
   musl builds. Windows DLLs are unsigned in the pack; engines/games sign their own bundle. macOS dylibs use
   `@rpath` install names and ad-hoc signature, hardened-runtime compatible.
@@ -743,7 +741,7 @@ canary exist ([docs/ci.md](docs/ci.md)). What remains:
 * **Move the filters into a checked-in file** (`.github/ci-filters.yml`) read by `dorny/paths-filter` (pin the action by commit SHA), so
   `CODEOWNERS` and the filters share the same component boundaries; today they are inline in `ci.yml`.
 * **More jobs in core:** `sanitizers` (ASan/UBSan/TSan, one target; triggered by `core` ∨ `hosted`), `perf-budget` (`core` ∨ `spi` ∨ `deps`),
-  `docs`, the macOS and ARM hosted matrix ([5.1](#51-target-tiers)), and the ABI snapshot check next to the layering lint.
+  `docs`, the remaining ARM hosted matrix ([5.1](#51-target-tiers)), and the ABI snapshot check next to the layering lint.
 * **Jobs in homebrew:** conformance and Dolphin/Azahar interop for Wii/3DS, and a `wiistero.mk` consumer test; per-module jobs (with their own filters)
   for the PS Vita, PS3 and PSP when they are added. Wii tests run if and only if the Wii module, the shared layer it uses, or the core version
   (`core.lock`) changed, and likewise for every other module.
@@ -924,7 +922,7 @@ by the same interop harness against unmodified Trystero.
 | `roles()` | host/admin via self-certifying room IDs (`roomId~userId`), `grantRole/revokeRole/getRoles/onRoleChange`, `ban/unban/isBanned`, role-restricted state/actions | not implemented |
 | `scale()` | multi-hop gossip overlay, `maxDirectPeers`, `getTopology()` | ignored; full mesh only |
 | Media | `addStream/removeStream/onPeerStream`, `replaceTrack` | not implemented (`NO_MEDIA`) |
-| Strategies | Nostr, MQTT, ws-relay, **Torrent, Supabase, Firebase**, custom (`createTopicStrategy`/`createStrategy`) | Nostr, MQTT and ws-relay; a game whose Trystero rooms run on Supabase, Firebase or Torrent cannot be joined by a Wiistero client |
+| Strategies | Nostr, MQTT, ws-relay, Torrent, Supabase, Firebase, IPFS (0.26.0 only), custom (`createTopicStrategy`/`createStrategy`) | all of these except IPFS, plus `TopicTransport` for custom backends |
 | Subscription options | `on*(fn, {once, signal, replay})` | plain handlers |
 | Misc API | `requestMany`, `identity:'none'`, `getRelaySockets`, `setRelayConnectivity`, `onError` code `banned`, `ActionError.kind` | partially (`Status.kind` covers most) |
 | ICE restart / reconnect of an existing connection | not specified by Trystero | not performed (documented) |
@@ -932,41 +930,14 @@ by the same interop harness against unmodified Trystero.
 ### 9.2 Roadmap by wave (each wave is independently releasable)
 
 **Wave A: API parity and the strategy plug-in interface** (low risk, high value). The ws-relay strategy is done (it is a `Relay`
-subclass); what remains:
-* **Two strategy shapes**, both in `wiistero_signaling` (L4), because Trystero itself has two
-  (`createTopicStrategy` and the lower-level `createStrategy`):
-  * `TopicStrategy`: pub/sub of `(topic, payload)` with hashed room/self topics, startup announce burst, 60 s heartbeat,
-    `passive`, SDP encryption (Nostr, MQTT, ws-relay, Supabase, Firebase). Today's `Relay` class is the first implementation; the
-    work is to expose it as a public, documented interface.
-  * `OfferPoolStrategy`: exchanges **pre-generated SDP offers in bulk** through a tracker-style protocol (Torrent). It needs
-    the room core to prepare several pending connections ahead of time, so it is accounted for in `maxPendingConnections`
-    and in the perf gates.
-* **Custom strategies** registered through C++ and the C ABI (the equivalent of `createTopicStrategy`: engines and game
-  backends supply `subscribe/publish`), so a game with its own signaling backend does not need a core change.
+subclass); Supabase, Torrent, Firebase and the C++ `TopicTransport` custom strategy are done too (Wave B below); what remains:
+* **Custom strategies through the C ABI** (`TopicTransport` exists in C++ via `RelayConfig::customFactory`): engines and game backends supply `subscribe/publish` callbacks, so a game with its own signaling backend needs no core change.
 * A reference **relay server** for ws-relay (single static binary, Docker image, Cloudflare Worker template) in a `wiistero-relay` repo
   ([section 15](#15-suggested-changes-additional-ideas-worth-adding)).
-* Configuration surface: `SignalingStrategy` gains `Supabase`, `Firebase`, `Torrent` and `Custom`, and
-  `WiisteroConfig` gains a `StrategyOptions` struct mirroring Trystero's `relayConfig` fields (`supabaseKey`, `firebasePath`,
-  `firebaseAuth` token provider, `trackerUrls`, and so on). `Client::setStrategy(strategy, urls)` already switches backends at
-  run time and keeps working.
 * Subscription ergonomics (`replay`, `once`), `requestMany`, `identity: none`, `getRelaySockets`, `setRelayConnectivity`
   (pause/resume relays: valuable for mobile and consoles on sleep/resume), `banned` error code plumbing.
 
-**Wave B: strategies used by existing Trystero games** (goal G10; **pulled forward so Wiistero clients can join rooms of games
-that already use these strategies**, and run in parallel with Waves C-F)
-
-Priority order is by how likely a shipped Trystero game is to use it, and each strategy ships only after its protocol audit,
-golden fixtures and interop test ([3.6](#36-the-interoperability-contract)):
-
-| Strategy | Trystero setup | Wiistero implementation notes (audit must confirm **(verify)**) |
-| --- | --- | --- |
-| **Supabase** (first) | `appId` = the Supabase project URL; `relayConfig.supabaseKey` = the anon public key | A Realtime (Phoenix channel) client over the existing WebSocket+TLS transport: join/heartbeat/broadcast frames, topic mapping, reconnect and re-subscribe. Config: project URL as `appId`, key in `StrategyOptions::supabaseKey`. Pure WebSocket, so it is cheap enough to include on constrained devices through a `lite+supabase` variant. |
-| **Firebase** | `appId` = database URL; optional `firebasePath` (default `__trystero__`); `reannounceOnDisconnect: false` semantics because RTDB persists presence | An HTTPS REST + server-sent-events client for the Realtime Database (the project's TLS stack already exists); needs an HTTP/1.1 streaming reader and an auth-token provider callback in place of the JS `firebaseApp` object. Hosted/mobile/web profiles first; consoles by variant. |
-| **Torrent** | `relayConfig.urls` of WebTorrent trackers (redundancy 3) | `OfferPoolStrategy` (Wave A): tracker WebSocket announce with bulk pre-generated offers. The heaviest on CPU and memory because many offers are prepared ahead, so it is gated (`full` profile, off for `lite` unless a variant asks for it) with a cap on pending offers. |
-
-All of them keep the rest of the stack unchanged: after signaling, the WebRTC connection, handshake and actions are identical, so
-a room can even mix peers that reach it through different relays only if they share the strategy, exactly as in Trystero
-("rooms on different strategies never see each other", see `docs/protocol/compatibility.md`).
+**Wave B: strategies used by existing Trystero games: done** (Supabase, Torrent, Firebase and custom strategies; see `docs/protocol/`). IPFS stays out of scope: Trystero's package stops at 0.26.0 and needs libp2p.
 
 **Wave C: state (`makeUserState`, `makeState`)**
 * Module `room/state` + `protocol/state_wire` behind `WIISTERO_FEATURE_STATE`.
@@ -1152,12 +1123,12 @@ the remaining ones keep their original numbers.
 | **M3** | SPI v2, C ABI v1, conformance, simulation | SPI additions ([3.2](#32-platform-spi-and-platform-modules)); `wiistero_c` with ABI snapshot; in-memory RTC + relay simulation; conformance suite and reusable action; binding scenario; `platform.toml` read by tooling | Hosted, Wii and 3DS reimplemented on SPI v2 (behavior-equal); conformance passes on all three |
 | **M5** | External and restricted platforms | `wiistero` CLI (`add`/`resolve`/`fetch`/`verify`/`lock`/`update`/`doctor`), `wiistero.toml`/`wiistero.lock`/`platform.toml` schemas, `source` mode, provenance verification against the referenced repo, `wiistero-platform-template`, reusable `platform-build`/`platform-bump`/`canary` workflows in core, restricted-platform guide | A third-party repo and a private dummy repo, each referenced only by URL and tag in `wiistero.toml`, publish packs that the CLI and CMake helper resolve with nothing registered anywhere; the conformance report is shown by the resolver |
 | **M5b** | More homebrew consoles | PS Vita, PS3 and PSP modules in `wiistero-homebrew` ([5.7](#57-homebrew-consoles-remaining-work)); emulator interop for all console modules in its CI | Each new module builds, passes conformance, and a pack is published |
-| **M6** | Broader hosted + mobile | Hosted matrix (macOS, Windows ARM64/x86, Linux arm64/armv7/x86/riscv64/musl); `hosted-posix` target; the `wiistero-mobile` repo (Android and Apple mobile); shared-lib C-ABI packs | All Tier 1/2 targets from the table produce attested packs |
+| **M6** | Broader hosted + mobile | Hosted matrix (Windows ARM64/x86, Linux arm64/armv7/x86/riscv64/musl; macOS and UWP are done); `hosted-posix` target; the `wiistero-mobile` repo (Android and Apple mobile); shared-lib C-ABI packs | All Tier 1/2 targets from the table produce attested packs |
 | **M7** | WebAssembly (non-JS games only) | `native_ws`/`native_rtc`/`native_crypto`/single-thread executor; the `wiistero-platform-wasm` pack with its glue file; headless-browser interop vs Trystero; a Unity WebGL sample | A WASM game tab ↔ a Trystero page in another tab ↔ a Wii (emulator) interoperate |
 | **M8** | Engine SDKs, wave 1 | `Wiistero.Managed`; Unity UPM package + resolver hook; MonoGame NuGet; Godot GDExtension; samples; binding conformance in each | Fresh project in each engine builds for all public targets with zero manual native-library steps |
 | **M9** | Engine SDKs, wave 2 | Unreal plugin; GameMaker extension; WebGL/web paths for engines; restricted-platform integration paths demonstrated with a mock restricted pack | Mock restricted pack consumed through each engine's private-package mechanism |
 | **P-Opt** | Core optimization track ([10.3](#103-core-optimization-backlog)) | Benchmarks and counters first, then O1 and O3-O11 in the stated order, each with before/after numbers | Every merged optimization improves its target metric, leaves golden fixtures byte-identical and interop green, and updates the committed baseline |
-| **P-A…P-F** | Protocol waves (section 9): remainder of A (strategy interfaces, custom strategies), **B strategies used by existing Trystero games (Supabase, Firebase, Torrent)**, C state, D roles, E scale, F media | Run **in parallel** with M5–M9 once M1 is done (Waves A and B first: they unblock games that already run on those strategies); each wave: audit doc → fixtures → implementation → interop → perf gate | Each wave passes interop against unmodified Trystero on its strategy/feature and the perf gate on `lite` builds |
+| **P-A…P-F** | Protocol waves (section 9): remainder of A (public strategy interface, custom strategies through the C ABI), C state, D roles, E scale, F media | Run **in parallel** with M5–M9 once M1 is done (Wave A first); each wave: audit doc → fixtures → implementation → interop → perf gate | Each wave passes interop against unmodified Trystero on its strategy/feature and the perf gate on `lite` builds |
 | **M10** | Hardening and first stable | Fuzzing in CI, sanitizer matrix, API/ABI freeze (ABI version 1 declared stable), docs site complete, security policy | `v0.27.0r1` (the first stable release after the `a` series) released with all Tier 1/2 packs, attested and documented |
 
 **Backward-compatibility commitments during migration**

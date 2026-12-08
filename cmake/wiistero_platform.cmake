@@ -26,7 +26,7 @@
 #   WIISTERO_PLATFORM_PIC                      Position-independent code (default ON).
 #   WIISTERO_PLATFORM_HOST_RUNNABLE            ON if binaries run on the build machine, so unit tests, the interop peer and
 #                                              the hardware-test rehearsal agent are built by default (hosted, null).
-#   WIISTERO_PLATFORM_PACK_*                   What a pre-built pack must carry (see cmake/WiisteroPack.cmake).
+#   WIISTERO_PLATFORM_PACK_*                   What a pre-built pack must carry (see cmake/WiisteroPack.cmake), including extra\n#                                              NOTICE.txt lines (WIISTERO_PLATFORM_PACK_NOTICE) for what the module embeds.
 #   wiistero_platform_prepare_dependencies()   Runs before libdatachannel is fetched (cache variables for its build).
 #   wiistero_platform_configure_dependencies() Runs after libdatachannel is available (adapt its targets).
 #   wiistero_platform_configure(<target>)      Links libraries / options / definitions onto the wiistero target.
@@ -69,6 +69,7 @@ set(WIISTERO_PLATFORM_PACK_TARGETS "")
 set(WIISTERO_PLATFORM_PACK_LINK_LIBRARIES "")
 set(WIISTERO_PLATFORM_PACK_LINK_OPTIONS "")
 set(WIISTERO_PLATFORM_PACK_COMPILE_DEFINITIONS "")
+set(WIISTERO_PLATFORM_PACK_NOTICE "")
 include("${WIISTERO_PLATFORM_DIR}/platform.cmake")
 if(NOT WIISTERO_PLATFORM_SOURCES)
     message(FATAL_ERROR "Wiistero platform module '${WIISTERO_PLATFORM}' does not define WIISTERO_PLATFORM_SOURCES")

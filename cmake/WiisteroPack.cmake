@@ -91,6 +91,9 @@ function(wiistero_pack_create wiistero_target)
                "  module's own patch scripts); the patched source is available from the repositories named in\n"
                "  wiistero-pack.json (source.git, source.tag).\n")
     endif()
+    if(WIISTERO_PLATFORM_PACK_NOTICE)
+        string(APPEND notice "\nThe platform module also embeds:\n" ${WIISTERO_PLATFORM_PACK_NOTICE})
+    endif()
     string(REPLACE ";" "" notice "${notice}")
     file(GENERATE OUTPUT ${stage}/NOTICE.txt CONTENT "${notice}")
 

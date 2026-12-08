@@ -1,7 +1,7 @@
 # Testing
 
 Windows (MSYS2/MinGW GCC 13) and Linux (Ubuntu 22.04, GCC 11, CMake 3.22) are the tested hosts; the full unit, interop and
-robustness suites pass on both. MSVC and macOS are untested locally (CI builds MSVC on `windows-latest`).
+robustness suites pass on both. The macOS sources were compiled for `arm64-macos` with Clang and libc++ (through `zig c++`) and the UWP build was built and linked with MSVC locally, but no macOS binary has been run during development: CI (`macos-15`, `macos-15-intel`) is where the macOS unit, interop and robustness suites run. UWP binaries cannot be run unpackaged (see [platforms.md](platforms.md#uwp-windows-uwp)).
 
 ```sh
 cmake --preset hosted-release                                  # fetches mbedTLS + libdatachannel (or: cmake -S . -B build -G Ninja ...)
@@ -28,7 +28,7 @@ identity key material and signatures, relay shuffles, the exact action frames th
 
 ```sh
 cd tests/interop
-node run-interop.mjs --both-directions           # nostr + mqtt + ws-relay × trickle / non-trickle / password, both offer roles
+node run-interop.mjs --both-directions           # every strategy × trickle / non-trickle / password, both offer roles
 node run-interop.mjs --public --only PUBLIC      # same flow over the real public Nostr relays and MQTT brokers
 node run-robustness.mjs                          # failure modes (see below)
 ```
@@ -36,8 +36,8 @@ node run-robustness.mjs                          # failure modes (see below)
 Set `WIISTERO_PEER` to the built `wiistero_interop_peer` if it is not in `build/tests/interop` (for example with a preset build).
 
 `run-interop.mjs` starts local NIP-01 / MQTT servers (the Nostr relay verifies event ids and BIP-340 signatures) and Trystero's own
-ws-relay server,
-spawns `wiistero_interop_peer`, joins the room with **unmodified `trystero`/`@trystero-p2p/mqtt` 0.27.0**, and checks:
+ws-relay server, a Supabase Realtime (Phoenix) mock, the real `bittorrent-tracker` package and, when Java and `firebase-tools` are installed (or an emulator already listens on `WIISTERO_FIREBASE_EMULATOR`, default `127.0.0.1:9000`), the Firebase Realtime Database emulator (a full run skips Firebase otherwise; `--strategy firebase` requires it),
+spawns `wiistero_interop_peer`, joins the room with **unmodified `trystero` / `@trystero-p2p/{mqtt,ws-relay,supabase,torrent,firebase}` 0.27.0**, and checks:
 peer/user IDs derived from keys, `onPeerJoin`/`onUserJoin`, text/JSON/binary echo both ways with metadata and
 targeting, 300 KB / 200 KB chunked transfers with checksums, request/response both ways, `ping` both ways, and
 disconnect detection.
@@ -87,6 +87,6 @@ cmake -S tests/consumer-fetch -B build-consumer-fetch -DWIISTERO_TARGET=linux-x6
 
 Real console **hardware** (the tooling is ready), and browsers other than
 libwebrtc-in-Node (`tests/hardware/browser.html`, served by `run-hardware.mjs --manual`, tests a real browser against a console
-or the desktop agent). Supabase, Firebase and Torrent strategies are not implemented.
+or the desktop agent). The Supabase, Torrent and Firebase strategies are verified against local servers only (a Phoenix mock, `bittorrent-tracker`, the Firebase emulator), never against the public services.
 
 `tests/fixtures/tls/` holds a self-signed **test-only** certificate and key for the `wss://` scenarios. They protect nothing.

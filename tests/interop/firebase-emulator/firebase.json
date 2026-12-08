@@ -1,0 +1,8 @@
+{
+  "emulators": {
+    "database": { "port": 9000, "host": "127.0.0.1" },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  },
+  "database": { "rules": "database.rules.json" }
+}

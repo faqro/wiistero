@@ -10,8 +10,13 @@
 #include "wiistero/json.hpp"
 #include "wiistero/log.hpp"
 #include "wiistero/room.hpp"
+#include "wiistero/transports/custom.hpp"
+#include "wiistero/transports/firebase.hpp"
 #include "wiistero/transports/mqtt.hpp"
 #include "wiistero/transports/nostr.hpp"
+#include "wiistero/transports/supabase.hpp"
+#include "wiistero/transports/torrent.hpp"
+#include "wiistero/transports/wsrelay.hpp"
 #include "wiistero/types.hpp"
 #include "wiistero/version.hpp"
 

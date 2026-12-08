@@ -75,6 +75,14 @@ const std::vector<std::string>& defaultMqttBrokers() {
     return brokers;
 }
 
+const std::vector<std::string>& defaultTorrentTrackers() {
+    // From @trystero-p2p/torrent 0.27.0 (defaultRelayUrls).
+    static const std::vector<std::string> trackers = {
+        "wss://open.ftorrent.com", "wss://tracker.webtorrent.dev", "wss://tracker.openwebtorrent.com",
+        "wss://tracker.btorrent.xyz", "wss://tracker.files.fm:7073/announce"};
+    return trackers;
+}
+
 std::vector<IceServer> defaultIceServers() {
     return {{{"stun:stun.l.google.com:19302"}, "", ""},
             {{"stun:stun1.l.google.com:19302"}, "", ""},

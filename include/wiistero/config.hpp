@@ -12,18 +12,41 @@ enum class SignalingStrategy {
     Nostr, ///< Trystero's default strategy (package "trystero" / "@trystero-p2p/nostr")
     MQTT,  ///< "@trystero-p2p/mqtt"
     /// "@trystero-p2p/ws-relay": a self-hosted WebSocket pub/sub relay. It has no default relays: set RelayConfig::urls.
-    WsRelay
+    WsRelay,
+    /// "@trystero-p2p/supabase": a Supabase Realtime project. `appId` is the project URL and RelayConfig::supabaseKey the
+    /// anon (public) key, exactly like Trystero's config; RelayConfig::urls is ignored.
+    Supabase,
+    /// "@trystero-p2p/firebase": a Firebase Realtime Database. `appId` is the database URL (with the same optional
+    /// `firebasePath`), reached through the database's REST API. RelayConfig::urls is ignored.
+    Firebase,
+    /// "@trystero-p2p/torrent": WebTorrent trackers (wss://). Default trackers are Trystero's; RelayConfig::urls overrides them.
+    Torrent,
+    /// A signaling backend supplied by the application: RelayConfig::customFactory (see wiistero/transports/custom.hpp).
+    /// This is how a game that uses Trystero's createTopicStrategy() with its own transport can be joined.
+    Custom
 };
+
+class TopicTransport;
 
 struct RelayConfig {
     /// Overrides the default relay/broker list. Entries are ws:// or wss:// URLs. Required for SignalingStrategy::WsRelay,
-    /// which has no default relays.
+    /// which has no default relays; entries are the endpoints handed to RelayConfig::customFactory for Custom.
     std::vector<std::string> urls;
-    /// How many of the default relays to use (0 = strategy default: 5 for Nostr, 4 for MQTT).
+    /// How many of the default relays to use (0 = strategy default: 5 for Nostr, 4 for MQTT, 3 for Torrent).
     /// Ignored when `urls` is set, exactly like Trystero's relayConfig.redundancy.
     uint32_t redundancy = 0;
     bool automaticReconnect = true;
     bool warnOnRelayFailure = true;
+    /// Supabase: the project's anon (public) key (Trystero's relayConfig.supabaseKey). Required for SignalingStrategy::Supabase.
+    std::string supabaseKey;
+    /// Firebase: the node under which rooms live (Trystero's relayConfig.firebasePath). Empty = "__trystero__".
+    std::string firebasePath;
+    /// Firebase: an ID token or database secret, sent as the `auth` query parameter. Empty = unauthenticated access, which
+    /// is what Trystero's own default configuration uses (the database rules must allow it).
+    std::string firebaseAuth;
+    /// Custom: creates the transport for one endpoint of `urls` (or one transport with an empty URL when `urls` is empty).
+    /// Called on the networking thread when a room is joined.
+    std::function<std::unique_ptr<TopicTransport>(const std::string& url)> customFactory;
 };
 
 struct IceServer {
@@ -136,6 +159,8 @@ struct WiisteroConfig {
 /// Default relay lists copied from the pinned Trystero 0.27.0 packages.
 const std::vector<std::string>& defaultNostrRelays();
 const std::vector<std::string>& defaultMqttBrokers();
+/// WebTorrent trackers of @trystero-p2p/torrent 0.27.0 (three of them are used by default, in this order).
+const std::vector<std::string>& defaultTorrentTrackers();
 /// Default ICE servers: stun.l.google.com, stun1, stun2 (19302) and stun.cloudflare.com:3478.
 std::vector<IceServer> defaultIceServers();
 

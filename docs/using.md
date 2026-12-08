@@ -98,13 +98,13 @@ FetchContent_MakeAvailable(wiistero)         # downloads and builds mbedTLS and 
 target_link_libraries(mygame PRIVATE wiistero::wiistero)
 ```
 
-This builds the **hosted** platform (Windows, Linux, macOS). Options (set before `FetchContent_MakeAvailable`):
+This builds the **hosted** platform (Windows, Linux, macOS; `-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `-DCMAKE_OSX_ARCHITECTURES` for macOS, see [platforms.md](platforms.md)). For a Universal Windows Platform app use `-DWIISTERO_PLATFORM=uwp` in a UWP build environment. Options (set before `FetchContent_MakeAvailable`):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `WIISTERO_FETCH_DEPS` | `ON` | `OFF`: you provide the `MbedTLS::MbedTLS` and `datachannel-static` targets |
 | `WIISTERO_BUILD_WEBRTC` | `ON` | `OFF`: signaling-only build (no WebRTC) |
-| `WIISTERO_PLATFORM` | `hosted` | `hosted` or `null` (no network) |
+| `WIISTERO_PLATFORM` | `hosted` | `hosted`, `uwp` or `null` (no network) |
 | `WIISTERO_PLATFORM_MODULE_DIR` | | directory of a platform module from another repository (below) |
 | `WIISTERO_BUILD_TESTS` / `_TOOLS` / `_EXAMPLES` / `_BENCH` | on for a top-level hosted build only | unit tests, interop peer, examples, microbenchmarks |
 

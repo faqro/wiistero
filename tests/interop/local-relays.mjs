@@ -184,3 +184,106 @@ export const startWsRelay = async () => {
   const { port } = server.address()
   return { url: `ws://127.0.0.1:${port}`, stats: { badEvents: 0 }, close: () => server.close() }
 }
+
+/**
+ * A Supabase Realtime-compatible server (Phoenix channels, broadcast only): accepts both serializers (vsn 1.0.0 objects, which
+ * Wiistero speaks, and vsn 2.0.0 arrays, which supabase-js speaks) and fans broadcasts out to the other members of the channel,
+ * like the real server with `broadcast.self = false`. It insists on the same rules the real one enforces: the `apikey`, a joined
+ * channel before any broadcast, and a `config.broadcast` block in the join.
+ */
+export const startSupabaseRealtime = async ({ key = 'test-anon-key' } = {}) => {
+  const http = createServer((req, res) => { res.writeHead(404); res.end() })
+  const wss = new WebSocketServer({ server: http })
+  const channels = new Map() // channel topic -> Set(client)
+  const stats = { joins: 0, broadcasts: 0, badEvents: 0, versions: new Set() }
+  wss.on('connection', (ws, req) => {
+    const url = new URL(req.url, 'http://x')
+    const vsn = url.searchParams.get('vsn') || '1.0.0'
+    stats.versions.add(vsn)
+    const bad = (why, m) => { stats.badEvents++; if (process.env.DEBUG_RELAY) console.log('   [supabase] rejected: ' + why + ' ' + JSON.stringify(m)) }
+    if (!url.pathname.endsWith('/realtime/v1/websocket') || url.searchParams.get('apikey') !== key) { bad(new Error().stack.split("\n")[1].trim(), typeof m === "undefined" ? null : m); ws.close(4001, 'unauthorized'); return }
+    const v2 = vsn.startsWith('2')
+    const c = { ws, joined: new Set() }
+    const enc = (joinRef, ref, topic, event, payload) => v2
+      ? JSON.stringify([joinRef ?? null, ref ?? null, topic, event, payload])
+      : JSON.stringify({ topic, event, payload, ref: ref ?? null, join_ref: joinRef ?? null })
+    const dec = text => {
+      const m = JSON.parse(text)
+      return Array.isArray(m) ? { joinRef: m[0], ref: m[1], topic: m[2], event: m[3], payload: m[4] } : { joinRef: m.join_ref, ref: m.ref, topic: m.topic, event: m.event, payload: m.payload }
+    }
+    // supabase-js (vsn 2.0.0) pushes user broadcasts as binary frames: kind 3, six length bytes, then header strings and the payload
+    const decBinary = buf => {
+      if (buf[0] !== 3) return null
+      const [joinRefLen, refLen, topicLen, eventLen, metaLen, encoding] = [buf[1], buf[2], buf[3], buf[4], buf[5], buf[6]]
+      let o = 7
+      const take = n => { const s = buf.subarray(o, o + n).toString(); o += n; return s }
+      const joinRef = take(joinRefLen), ref = take(refLen), topic = take(topicLen), event = take(eventLen)
+      o += metaLen
+      const body = buf.subarray(o)
+      return { joinRef, ref, topic, event: 'broadcast', payload: { type: 'broadcast', event, payload: encoding === 1 ? JSON.parse(body.toString()) : body } }
+    }
+    ws.on('message', (data, isBinary) => {
+      if (process.env.DEBUG_RELAY) console.log('   [supabase] <- v' + vsn + ' ' + data.toString().slice(0, 300))
+      let m
+      try { m = isBinary ? decBinary(Buffer.from(data)) : dec(data.toString()) } catch { bad("undecodable frame", data.toString().slice(0, 200)); return }
+      if (!m) { bad("unknown binary frame", null); return }
+      if (m.event === 'heartbeat') { ws.send(enc(null, m.ref, 'phoenix', 'phx_reply', { status: 'ok', response: {} })); return }
+      if (!/^realtime:room:[A-Za-z0-9_-]+:messages$/.test(m.topic)) { bad(new Error().stack.split("\n")[1].trim(), typeof m === "undefined" ? null : m); return }
+      if (m.event === 'phx_join') {
+        const ok = m.payload?.config?.broadcast && m.ref != null
+        if (!ok) { bad(new Error().stack.split("\n")[1].trim(), typeof m === "undefined" ? null : m); ws.send(enc(m.joinRef, m.ref, m.topic, 'phx_reply', { status: 'error', response: { reason: 'bad join' } })); return }
+        stats.joins++
+        if (!channels.has(m.topic)) channels.set(m.topic, new Set())
+        channels.get(m.topic).add(c); c.joined.add(m.topic)
+        ws.send(enc(m.joinRef, m.ref, m.topic, 'phx_reply', { status: 'ok', response: { postgres_changes: [] } }))
+      } else if (m.event === 'phx_leave') {
+        channels.get(m.topic)?.delete(c); c.joined.delete(m.topic)
+        ws.send(enc(m.joinRef, m.ref, m.topic, 'phx_reply', { status: 'ok', response: {} }))
+      } else if (m.event === 'broadcast') {
+        if (!c.joined.has(m.topic) || m.payload?.type !== 'broadcast' || typeof m.payload?.event !== 'string') { bad(new Error().stack.split("\n")[1].trim(), typeof m === "undefined" ? null : m); return }
+        stats.broadcasts++
+        for (const other of channels.get(m.topic) ?? [])
+          if (other !== c && other.ws.readyState === 1) other.ws.send(other.enc(null, null, m.topic, 'broadcast', m.payload))
+      } else { bad(new Error().stack.split("\n")[1].trim(), typeof m === "undefined" ? null : m) }
+    })
+    c.enc = enc
+    ws.on('close', () => { for (const t of c.joined) channels.get(t)?.delete(c) })
+    ws.on('error', () => {})
+  })
+  await new Promise(r => http.listen(0, bindHost, r))
+  const port = http.address().port
+  return { url: `http://127.0.0.1:${port}`, key, stats, close: () => { for (const ws of wss.clients) ws.terminate(); wss.close(); http.close() } }
+}
+
+/** A WebTorrent tracker (the reference implementation, `bittorrent-tracker`) with only its WebSocket endpoint enabled. */
+export const startTracker = async () => {
+  const { Server } = await import('bittorrent-tracker')
+  const server = new Server({ udp: false, http: false, ws: true, stats: false })
+  await new Promise(r => server.listen(0, bindHost, r))
+  const { port } = server.http.address()
+  return { url: `ws://127.0.0.1:${port}`, stats: { badEvents: 0 }, close: () => server.close() }
+}
+
+/**
+ * The Firebase Realtime Database emulator (firebase-tools, needs Java). Uses an emulator that is already running at
+ * WIISTERO_FIREBASE_EMULATOR (host:port), or starts one from tests/interop/firebase-emulator/ and stops it on close.
+ * The database URL carries the namespace the way the emulator expects it (`?ns=`), and works for the JS SDK and for REST alike.
+ */
+export const startFirebaseEmulator = async () => {
+  const { connect } = await import('node:net')
+  const { spawn } = await import('node:child_process')
+  const reachable = (host, port) => new Promise(res => { const s = connect(port, host); s.on('connect', () => { s.destroy(); res(true) }); s.on('error', () => res(false)) })
+  let [host, port] = (process.env.WIISTERO_FIREBASE_EMULATOR || '127.0.0.1:9000').split(':')
+  port = Number(port)
+  let child = null
+  if (!(await reachable(host, port))) {
+    child = spawn('firebase', ['emulators:start', '--only', 'database', '--project', 'demo-wiistero'],
+      { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'firebase-emulator'), shell: true, stdio: 'ignore', windowsHide: true })
+    const end = Date.now() + 120000
+    while (!(await reachable(host, port))) {
+      if (Date.now() > end) { child.kill(); throw new Error('Firebase emulator did not start (needs firebase-tools and Java)') }
+      await new Promise(r => setTimeout(r, 500))
+    }
+  }
+  return { url: `http://${host}:${port}?ns=demo-wiistero`, stats: { badEvents: 0 }, close: () => { if (child) process.platform === 'win32' ? spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' }) : child.kill() } }
+}

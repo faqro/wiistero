@@ -3,7 +3,8 @@ add_executable(wiistero_tests
     unit/test_fixtures.cpp
     unit/test_wire.cpp
     unit/test_api.cpp
-    unit/test_core.cpp)
+    unit/test_core.cpp
+    unit/test_signaling.cpp)
 target_link_libraries(wiistero_tests PRIVATE wiistero)
 target_include_directories(wiistero_tests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_definitions(wiistero_tests PRIVATE

@@ -311,6 +311,20 @@ private:
     void reportSdpFailure(PeerState& state, const std::string& peerId);
     void reportDecryptErr(const std::string& peerId, const std::string& stage);
     std::shared_ptr<webrtc::Peer> createPeer(bool initiator, const std::string& remoteId);
+    std::shared_ptr<webrtc::Peer> createPeer(bool initiator, std::shared_ptr<std::string> remoteIdRef);
+
+    // ---- advertised offers (tracker strategies: Trystero's createStrategy offer pool, see Torrent)
+    struct PoolEntry {
+        std::shared_ptr<webrtc::Peer> peer;
+        std::shared_ptr<std::string> remoteId; ///< filled in when an answer claims the offer
+        std::string encryptedOffer;
+        uint64_t createdAt = 0;
+    };
+    void collectPoolOffers(std::function<void(std::vector<signaling::Relay::PooledOffer>)> cb);
+    std::vector<signaling::Relay::PooledOffer> poolSnapshot() const;
+    void prunePool();
+    void clearPool();
+    bool handlePooledAnswer(const std::string& peerId, const std::string& answer, const std::string& offerId);
 
     PeerState& getState(const std::string& peerId);
     PeerState* findState(const std::string& peerId);
@@ -385,6 +399,10 @@ private:
 
     std::vector<RelaySlot> slots_;
     std::map<std::string, PeerState> states_;
+    std::map<std::string, PoolEntry> offerPool_;
+    bool poolGenerating_ = false;
+    std::shared_ptr<webrtc::Peer> poolPending_; // keeps the offer being prepared alive
+    std::vector<std::function<void(std::vector<signaling::Relay::PooledOffer>)>> poolWaiters_;
     std::map<std::string, PeerEntry> entries_;
     std::map<std::string, std::string> peerTopicCache_;
     std::map<std::string, std::string> reservedByPeer_;

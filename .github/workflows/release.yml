@@ -47,6 +47,15 @@ jobs:
             target: linux-x64-gnu
           - os: windows-latest
             target: windows-x64
+          - os: macos-15
+            target: macos-arm64
+            cmake_args: -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_OSX_ARCHITECTURES=arm64
+          - os: macos-15-intel
+            target: macos-x64
+            cmake_args: -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_OSX_ARCHITECTURES=x86_64
+          - os: macos-15
+            target: macos-universal
+            cmake_args: -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -60,7 +69,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWIISTERO_BUILD_TESTS=ON -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF -DWIISTERO_BUILD_HARDWARE_TEST=OFF
+        shell: bash
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }} -DWIISTERO_BUILD_TESTS=ON -DWIISTERO_BUILD_TOOLS=OFF -DWIISTERO_BUILD_EXAMPLES=OFF -DWIISTERO_BUILD_HARDWARE_TEST=OFF
       - name: Build
         run: cmake --build build --config Release -j
       - name: Unit tests
@@ -85,8 +95,63 @@ jobs:
           name: pack-${{ matrix.target }}
           path: dist
 
+  pack-uwp:
+    # The UWP packs are built in the UWP environment and cannot be run, only linked (tests/consumer-uwp). ARM64 is
+    # cross-built; it does not hold the release back when it fails (the x64 pack is the reference).
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-uwp-x64
+            arch: x64
+          - target: windows-uwp-arm64
+            arch: amd64_arm64
+            experimental: true
+    continue-on-error: ${{ matrix.experimental == true }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash # PowerShell would split -DCMAKE_SYSTEM_VERSION=10.0 at the dot
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+          uwp: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DWIISTERO_PLATFORM=uwp
+      - name: Build
+        run: cmake --build build
+      - name: Stage the pack
+        run: cmake --build build --target wiistero_pack
+      - name: Create the pack
+        run: >
+          python scripts/make_pack.py --stage build/pack/stage --target ${{ matrix.target }} --out dist
+          --git https://github.com/${{ github.repository }} --tag ${{ needs.plan.outputs.tag }} --commit ${{ github.sha }}
+          --module platforms/uwp --toolchain "msvc (UWP, ${{ matrix.arch }})" --dependency mbedtls=3.6.4 --dependency libdatachannel=v0.25.0
+      - name: A UWP app links against the pack
+        run: |
+          cmake -S tests/consumer-uwp -B build-consumer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 "-DCMAKE_PREFIX_PATH=$(pwd -W)/build/pack/stage"
+          cmake --build build-consumer
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/wiistero-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.target }}
+          path: dist
   release:
-    needs: [plan, pack]
+    needs: [plan, pack, pack-uwp]
     runs-on: ubuntu-latest
     permissions:
       contents: write

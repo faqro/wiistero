@@ -784,6 +784,7 @@ void RoomCore::leave(std::function<void()> done) {
             self->clearRelaySlots(s);
         }
         self->states_.clear();
+        self->clearPool();
         for (auto& p : peers) self->destroyAlive(p);
         for (auto& s : self->slots_) {
             self->cancelTimer(s.announceTimer);

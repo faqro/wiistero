@@ -23,7 +23,8 @@ void Relay::start() {
     if (started_) return;
     started_ = true;
     retired_ = false;
-    openSocket();
+    if (useWebSocket()) openSocket();
+    else startTransport();
 }
 
 void Relay::stop() {
@@ -35,6 +36,7 @@ void Relay::stop() {
         ws_->close();
         ws_.reset();
     }
+    if (!useWebSocket()) stopTransport();
 }
 
 void Relay::retire(const std::string& reason) {
@@ -108,6 +110,15 @@ void Relay::markReady() {
 }
 
 void Relay::markNotReady() { ready_ = false; }
+
+void Relay::markOpened() {
+    everOpened_ = true;
+    retryMs_ = 3333;
+}
+
+void Relay::markInitialFailure() {
+    if (!everOpened_) initialFailure_ = true;
+}
 
 } // namespace signaling
 } // namespace wiistero

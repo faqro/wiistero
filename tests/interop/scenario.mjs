@@ -5,12 +5,15 @@ import { RTCPeerConnection } from './rtc-shim.mjs'
 import { joinRoom as joinNostr } from 'trystero'
 import { joinRoom as joinMqtt } from '@trystero-p2p/mqtt'
 import { joinRoom as joinWsRelay } from '@trystero-p2p/ws-relay'
-import { startNostrRelay, startMqttBroker, startWsRelay } from './local-relays.mjs'
+import { joinRoom as joinSupabase } from '@trystero-p2p/supabase'
+import { joinRoom as joinTorrent } from '@trystero-p2p/torrent'
+import { joinRoom as joinFirebase } from '@trystero-p2p/firebase'
+import { startNostrRelay, startMqttBroker, startWsRelay, startSupabaseRealtime, startTracker, startFirebaseEmulator } from './local-relays.mjs'
 import { until, eq, randomId } from './harness.mjs'
 
 /**
  * @param {string} name
- * @param {{strategy: 'nostr'|'mqtt', trickle: boolean, password?: string, isPublic?: boolean,
+ * @param {{strategy: 'nostr'|'mqtt'|'wsrelay'|'supabase'|'torrent'|'firebase', trickle: boolean, password?: string, isPublic?: boolean,
  *          turn?: {urls: string|string[], username?: string, credential?: string, relayOnly?: boolean}}} cfg
  * @param {{spawnWiistero: (opts: object) => any, timeoutScale?: number}} env
  *   spawnWiistero(opts) must return {lines, find, findAll, wait, kill}; `opts.relay` is the relay URL as seen by Node.
@@ -26,16 +29,20 @@ export const runScenario = async (name, { strategy, trickle, password, isPublic,
   // `isPublic` uses each library's built-in default relay/broker lists (this also verifies that
   // Wiistero picks the same default relays as Trystero for a given appId).
   const relay = isPublic ? { url: undefined, stats: { badEvents: 0 }, close() {} }
-    : await (strategy === 'nostr' ? startNostrRelay() : strategy === 'wsrelay' ? startWsRelay() : startMqttBroker())
-  const appId = 'wiistero-interop-' + Math.random().toString(36).slice(2, 8)
+    : await ({ nostr: startNostrRelay, wsrelay: startWsRelay, supabase: startSupabaseRealtime, torrent: startTracker, firebase: startFirebaseEmulator }[strategy] ?? startMqttBroker)()
+  // Supabase and Firebase take their endpoint from appId (the project / database URL), like Trystero's own configuration
+  const urlAsAppId = strategy === 'supabase' || strategy === 'firebase'
+  const appId = urlAsAppId ? relay.url : 'wiistero-interop-' + Math.random().toString(36).slice(2, 8)
   const roomId = 'room-' + Math.random().toString(36).slice(2, 8)
-  const wiistero = env.spawnWiistero({ appId, roomId, strategy, relay: relay.url, trickle, password, turn, timeout: env.sessionTimeout })
+  const wiistero = env.spawnWiistero({ appId, roomId, strategy, relay: urlAsAppId ? undefined : relay.url, supabaseKey: relay.key, trickle, password, turn, timeout: env.sessionTimeout })
   let room
   try {
-    const joinRoom = strategy === 'nostr' ? joinNostr : strategy === 'wsrelay' ? joinWsRelay : joinMqtt
+    const joinRoom = { nostr: joinNostr, wsrelay: joinWsRelay, supabase: joinSupabase, torrent: joinTorrent, firebase: joinFirebase }[strategy] ?? joinMqtt
     room = joinRoom({
       appId, password: password || undefined, trickleIce: trickle,
-      ...(relay.url ? { relayConfig: { urls: [relay.url], warnOnRelayFailure: false } } : {}),
+      ...(strategy === 'supabase' ? { relayConfig: { supabaseKey: relay.key, warnOnRelayFailure: false } }
+        : strategy === 'firebase' ? { relayConfig: { warnOnRelayFailure: false } }
+        : relay.url ? { relayConfig: { urls: [relay.url], warnOnRelayFailure: false } } : {}),
       ...(turn ? {
         turnConfig: [{ urls: turn.urls, username: turn.username, credential: turn.credential }],
         ...(turn.relayOnly ? { rtcConfig: { iceTransportPolicy: 'relay' } } : {})

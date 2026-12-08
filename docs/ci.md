@@ -11,8 +11,9 @@ protection: it passes when every job that ran passed and ignores jobs that were 
 | Job | Runs when these change | What it does |
 | --- | --- | --- |
 | `layering` | core, platform modules, scripts, workflows | `scripts/check_layering.py` (no platform names / OS includes in the core), version-tool tests, `VERSION` grammar |
-| `hosted` (Ubuntu, Windows) | `src/`, `include/`, `cmake/`, `CMakeLists.txt`, `VERSION`, `tests/`, `platforms/hosted/` | build, unit tests, the hardware-test rehearsal, the pack (`wiistero_pack` + `make_pack.py`), a game linked against the pack |
+| `hosted` (Ubuntu, Windows, macOS arm64 / Intel / universal) | `src/`, `include/`, `cmake/`, `CMakeLists.txt`, `VERSION`, `tests/`, `platforms/hosted/` | build, unit tests, the hardware-test rehearsal, the pack (`wiistero_pack` + `make_pack.py`), a game linked against the pack |
 | `hosted` interop step | protocol-relevant paths (`src/protocol`, `signaling`, `webrtc`, `core`, `crypto`, `tests/interop`, `tests/fixtures`) or `platforms/hosted/` | the interop and robustness suites against unmodified Trystero 0.27.0 |
+| `uwp` (x64, ARM64) | core, `platforms/hosted/`, `platforms/uwp/`, `tests/consumer-uwp/` | builds the library in the UWP environment (`ilammy/msvc-dev-cmd` with `uwp: true`), the pack, and links an AppContainer DLL against it; nothing can run |
 | `null-platform` | core or `platforms/null/` | build + unit tests with the `null` module: the core needs no real platform |
 | `canary-homebrew` | files that platform modules build against (`src/`, `include/`, `cmake/`, `CMakeLists.txt`, `VERSION`) | builds the Wii and 3DS modules from wiistero-homebrew's `main` against the proposed core change (below) |
 | `ci-required` | always | aggregates the above |
@@ -31,7 +32,7 @@ library, example and hardware test app in the pinned devkitPro container, stages
 ## Releases and pre-built packs
 
 **Core** (`release.yml`): push a tag `v<VERSION>`. The workflow checks the tag matches the `VERSION` file, builds the hosted packs
-(`windows-x64`, `linux-x64-gnu`) in a matrix, runs the unit tests and a consumer link test, attests the assets (build provenance),
+(`windows-x64`, `linux-x64-gnu`, `macos-arm64`, `macos-x64`, `macos-universal`) and the UWP packs (`windows-uwp-x64`, `windows-uwp-arm64`; the ARM64 one cannot hold the release back) in matrices, runs the unit tests and a consumer link test, attests the assets (build provenance),
 creates the GitHub release (a pre-release for `a`/`b`/`rc` stages) with the packs, manifests, checksums and the source archive, and then
 tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_TOKEN` secret; without it homebrew finds out by polling).
 

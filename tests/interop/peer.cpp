@@ -22,11 +22,23 @@ int main(int argc, char** argv) {
     cfg.appId = arg(argc, argv, "--app", "wiistero-interop");
     cfg.password = arg(argc, argv, "--password");
     std::string strategy = arg(argc, argv, "--strategy", "nostr");
-    cfg.strategy = strategy == "mqtt" ? SignalingStrategy::MQTT
-                   : strategy == "wsrelay" ? SignalingStrategy::WsRelay
-                                           : SignalingStrategy::Nostr;
+    cfg.strategy = strategy == "mqtt"       ? SignalingStrategy::MQTT
+                   : strategy == "wsrelay"  ? SignalingStrategy::WsRelay
+                   : strategy == "supabase" ? SignalingStrategy::Supabase
+                   : strategy == "firebase" ? SignalingStrategy::Firebase
+                   : strategy == "torrent"  ? SignalingStrategy::Torrent
+                                            : SignalingStrategy::Nostr;
+    cfg.relay.supabaseKey = arg(argc, argv, "--supabase-key");
+    cfg.relay.firebasePath = arg(argc, argv, "--firebase-path");
+    cfg.relay.firebaseAuth = arg(argc, argv, "--firebase-auth");
     std::string relay = arg(argc, argv, "--relay");
-    if (!relay.empty()) cfg.relay.urls = {relay};
+    // --relay accepts one URL or a comma-separated list
+    for (size_t pos = 0; pos < relay.size();) {
+        size_t end = relay.find(',', pos);
+        if (end == std::string::npos) end = relay.size();
+        if (end > pos) cfg.relay.urls.push_back(relay.substr(pos, end - pos));
+        pos = end + 1;
+    }
     cfg.trickleIce = arg(argc, argv, "--trickle", "1") != "0";
     cfg.tls.verifyPeer = arg(argc, argv, "--verify-tls", "1") != "0";
     std::string caFile = arg(argc, argv, "--ca-file");

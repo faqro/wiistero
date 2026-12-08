@@ -33,6 +33,9 @@ export const spawnPeer = (opts) => {
   const argv = ['--app', opts.appId, '--room', opts.roomId, '--strategy', opts.strategy,
     '--trickle', opts.trickle === false ? '0' : '1', '--timeout', String(opts.timeout ?? 120)]
   if (opts.relay) argv.push('--relay', opts.relay)
+  if (opts.supabaseKey) argv.push('--supabase-key', opts.supabaseKey)
+  if (opts.firebasePath) argv.push('--firebase-path', opts.firebasePath)
+  if (opts.firebaseAuth) argv.push('--firebase-auth', opts.firebaseAuth)
   if (opts.password) argv.push('--password', opts.password)
   if (opts.stun) argv.push('--stun', opts.stun)
   if (opts.maxUsers) argv.push('--max-users', String(opts.maxUsers))

@@ -12,3 +12,17 @@ runner = "ubuntu-latest"
 [[target]]
 id = "windows-x64"
 runner = "windows-latest"
+
+# macOS: one build per architecture set; "universal" is a single fat build (CMAKE_OSX_ARCHITECTURES="arm64;x86_64").
+# Deployment target 11.0 (the first release with Apple silicon).
+[[target]]
+id = "macos-arm64"
+runner = "macos-latest"
+
+[[target]]
+id = "macos-x64"
+runner = "macos-latest"
+
+[[target]]
+id = "macos-universal"
+runner = "macos-latest"
