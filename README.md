@@ -36,7 +36,7 @@ room->leave();
 | --- | --- |
 | Protocol compatibility with Trystero 0.27.0 (Nostr, MQTT, ws-relay, Supabase, Torrent and Firebase signaling, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on hosted platforms (Windows/MinGW and Linux/GCC) |
 | Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
-| Nintendo Wii and 3DS | In [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (built and published together). Both build with the complete WebRTC stack and passed the interop scenarios in Dolphin / Azahar; **not yet run on real hardware** (see that repository's `docs/`) |
+| Nintendo Wii and 3DS | In [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (built and published together). Both build with the complete WebRTC stack, passed the interop scenarios in Dolphin / Azahar, and **passed the real-hardware release gate** on a Wii and a 3DS (release `v0.27.0a5`; see that repository's `docs/`) |
 | Pre-built packs | Hosted packs (`windows-x64`, `linux-x64-gnu`) are built by this repository's release workflow; console packs by wiistero-homebrew |
 
 Version `0.27.0a4` is an alpha: the platform restructuring (platform modules, packs) is new. See [docs/versioning.md](docs/versioning.md).
@@ -89,8 +89,8 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 | Windows UWP (`uwp`) | ⚠️ | core |
 | Linux (`hosted`) | ✅ | core |
 | macOS (`hosted`) | ⚠️ | core |
-| Nintendo Wii (`wii-ppc`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
-| Nintendo 3DS (`3ds-armv6k`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo Wii (`wii-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo 3DS (`3ds-armv6k`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Wii U | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |

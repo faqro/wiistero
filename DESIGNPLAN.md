@@ -13,7 +13,7 @@ free of platform names (`scripts/check_layering.py`); `platforms/hosted` and `pl
 [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew); the `<trystero-version><stage><N>` version scheme
 ([docs/versioning.md](docs/versioning.md)); pre-built packs, the `wiistero_pack` target, `make_pack.py`, the manifest schema and the
 `wiistero_use_prebuilt()` CMake helper that resolves a pack from a git URL + tag with no registry ([docs/packs.md](docs/packs.md),
-[docs/using.md](docs/using.md)); path-filtered CI, release workflows, core-to-homebrew canary and `core.lock` auto-bump
+[docs/using.md](docs/using.md)); path-filtered CI, release workflows and the `core.lock` auto-bump (which builds both consoles before it merges)
 ([docs/ci.md](docs/ci.md)); `CMakePresets.json`; the ws-relay strategy; core optimizations for PBKDF2 and the idle worker pass
 ([docs/performance.md](docs/performance.md)); and the interop contract with unit, interop and robustness suites. The GitHub workflows are
 written but had not all run successfully on GitHub when this was written.
@@ -397,7 +397,7 @@ registered, listed or approved anywhere for a platform or SDK to work ([6.2](#62
 
 | Repository | Visibility | Contents still to be created or added | Why separate |
 | --- | --- | --- | --- |
-| `wiistero` (core) | public | C ABI, **conformance suite**, `tools/wiistero` CLI, JSON schemas for `wiistero.toml`, `wiistero.lock`, `platform.toml`, reusable workflows (`platform-build`, `platform-bump`, `canary`), docs site | The reference implementation and what every other repo depends on. |
+| `wiistero` (core) | public | C ABI, **conformance suite**, `tools/wiistero` CLI, JSON schemas for `wiistero.toml`, `wiistero.lock`, `platform.toml`, reusable workflows (`platform-build`, `platform-bump`), docs site | The reference implementation and what every other repo depends on. |
 | `wiistero-homebrew` | public | PS Vita (vitasdk), PS3 (PSL1GHT) and PSP (PSPSDK) modules next to Wii and 3DS, each keeping its shared shims in its own `platforms/common`-style directory; emulator tests (Dolphin/Azahar and the Vita/PSP/PS3 emulators) in CI. Possible later siblings: GameCube, Wii U/`wut`, Switch homebrew/`libnx`, NDS | One repository, one release workflow, one set of homebrew docs. Treated as **first-party "main platforms"**: released in lockstep with core ([7.3](#73-cross-repository-automation)) and Tier 2. Note: vitasdk, PSPSDK and PSL1GHT are different toolchains from devkitPro, so these modules share the repository and its workflows but not the devkitPro shims. |
 | `wiistero-mobile` | public | **Android and Apple mobile together** (`platforms/android`, `platforms/apple-mobile`, plus a `platforms/common` for the shared suspend/resume and reconnect logic): NDK build, JNI shim, AAR, CA directory trust, network-change hooks; iOS/tvOS/visionOS xcframework, Security.framework verification callback, lifecycle hooks | One repository and one release workflow for both mobile families, like `wiistero-homebrew`: they share lifecycle semantics, packaging conventions and the release cadence, and release in lockstep with core. Different toolchains (NDK/Gradle on Linux runners, Xcode on macOS runners), so path filters run each OS only when its platform directory changes. Reuses core's `hosted-posix` building block. If the hosted module turns out to work unchanged on mobile, these targets may instead become plain pack targets built from core, and this repository would shrink to packaging. |
 | `wiistero-platform-wasm` | public | Emscripten build and the small browser glue file (`RTCPeerConnection`, `WebSocket`, WebCrypto, `crypto.getRandomValues`) shipped inside the pack; **only for non-JavaScript games that run as WASM** (e.g. Unity WebGL); no npm package | Different toolchain and runtime; JavaScript games use Trystero instead. |
@@ -608,7 +608,6 @@ Wii and 3DS are built and released together from `wiistero-homebrew`. Still to d
   first of them as a stress test of the SPI before it is frozen ([13](#13-migration-plan-and-milestones), risks).
 * **Emulator interop in CI.** Dolphin (Wii) and Azahar (3DS) runs of the interop scenarios are currently manual; put them in the homebrew
   workflows with the conformance suite ([11](#11-testing-strategy)).
-* **Real-hardware verification** of the Wii and 3DS ports (release gate; checklist in the homebrew `docs/hardware-testing.md`).
 * **Build tuning as pack variants.** `WIISTERO_3DS_THREAD_STACK_SIZE`, SOC buffer size and similar options become pack variants
   (`wiistero-<ver>-3ds-armv6k+<variant>`), with documented recipes; run-time knobs are exposed through an SPI `configure()` hook where
   possible so most users do not need a custom build.
@@ -733,8 +732,8 @@ Every pack release is attested by the release workflows (`actions/attest-build-p
 
 ## 7. GitHub Actions: CI, releases, cross-repo automation
 
-CI path filtering with an aggregate `ci-required` check, the core and homebrew release workflows, `core-bump` and the core-to-homebrew
-canary exist ([docs/ci.md](docs/ci.md)). What remains:
+CI path filtering with an aggregate `ci-required` check, the core and homebrew release workflows, and `core-bump` (which builds both consoles before it merges)
+exist ([docs/ci.md](docs/ci.md)). The core's own CI builds no console. What remains:
 
 ### 7.1 CI work still to do
 
@@ -776,13 +775,10 @@ homebrew's `release.yml` is now triggered **by hand** (publishing a release in t
 * **Reusable workflows hosted in core**: `platform-build.yml` (called with `uses: <org>/wiistero/.github/workflows/platform-build.yml@v1`:
   inputs `core_version`, `target`, `container` (digest-pinned), `profile`, `variants`; steps: fetch core source by git URL + tag + checksum,
   restore dependency cache, configure with the toolchain, build, run `conformance`, optionally run the platform's emulator job, package a pack,
-  attest, upload), `platform-bump.yml` (the pull-based auto-bump, [Appendix D](#appendix-d-workflow-sketches)) and a public `canary.yml`
-  template. Today homebrew has its own copies. Private repos call a vendored *copy* of the workflow, because they cannot call into a public
+  attest, upload) and `platform-bump.yml` (the pull-based auto-bump that builds the platform before it merges,
+  [Appendix D](#appendix-d-workflow-sketches)). Today homebrew has its own copies. Private repos call a vendored *copy* of the workflow, because they cannot call into a public
   workflow with private runners' secrets.
-* **Canary for more platforms**: when the core changes `core` or `spi`, core's `downstream-canary` jobs call the reusable `canary.yml` of
-  **every** first-party platform repo (`wiistero-mobile`, WASM as they appear). They are *advisory* on PRs touching only low-risk paths and
-  *required* for changes to the SPI, protocol or crypto. Third-party and private repos run the same `canary.yml` on their own schedule against
-  core `main`.
+* **No downstream builds in core's CI.** Core's CI never builds a platform repository (not even first-party ones). Every platform repository checks a core release itself: its bump workflow (`platform-bump.yml`) builds the platform on the bump branch before the bump is merged, as `wiistero-homebrew`'s `core-bump` does. Private repositories run the same workflow on their own schedule against core's tags or `main`.
 * **Guarantee for first-party "main platforms".** For `wiistero-homebrew`, a published core release without matching packs within the target
   window (default 24 h) raises an alert (a scheduled job in core opens an issue), because lockstep availability is part of the contract with
   existing consumers. (With the explicit-release trigger this is a reminder to publish.)
@@ -1121,7 +1117,7 @@ the remaining ones keep their original numbers.
 | **M0** | Baselines and safety net | Perf baselines for Wii/3DS/desktop (size, heap, allocations, timings); ABI/API snapshot of the public headers; pinned actions; `deps.lock.json`; docs-site decision; ADR directory | Baselines committed; no code behavior change |
 | **M1** | Decouple the core | Layered targets with explicit sources; `Executor`/`Clock`/`Random`/`Storage` extracted; `CryptoProvider` and `WebSocketTransport` seams (default implementations = today's code); `SignalingStrategy` interface; split `RoomCore`; patch series replaces the configure-time rewriting scripts; the remaining presets | All existing unit/interop/Wii/3DS CI green; perf-budget within gate; public C++ API unchanged |
 | **M3** | SPI v2, C ABI v1, conformance, simulation | SPI additions ([3.2](#32-platform-spi-and-platform-modules)); `wiistero_c` with ABI snapshot; in-memory RTC + relay simulation; conformance suite and reusable action; binding scenario; `platform.toml` read by tooling | Hosted, Wii and 3DS reimplemented on SPI v2 (behavior-equal); conformance passes on all three |
-| **M5** | External and restricted platforms | `wiistero` CLI (`add`/`resolve`/`fetch`/`verify`/`lock`/`update`/`doctor`), `wiistero.toml`/`wiistero.lock`/`platform.toml` schemas, `source` mode, provenance verification against the referenced repo, `wiistero-platform-template`, reusable `platform-build`/`platform-bump`/`canary` workflows in core, restricted-platform guide | A third-party repo and a private dummy repo, each referenced only by URL and tag in `wiistero.toml`, publish packs that the CLI and CMake helper resolve with nothing registered anywhere; the conformance report is shown by the resolver |
+| **M5** | External and restricted platforms | `wiistero` CLI (`add`/`resolve`/`fetch`/`verify`/`lock`/`update`/`doctor`), `wiistero.toml`/`wiistero.lock`/`platform.toml` schemas, `source` mode, provenance verification against the referenced repo, `wiistero-platform-template`, reusable `platform-build`/`platform-bump` workflows in core, restricted-platform guide | A third-party repo and a private dummy repo, each referenced only by URL and tag in `wiistero.toml`, publish packs that the CLI and CMake helper resolve with nothing registered anywhere; the conformance report is shown by the resolver |
 | **M5b** | More homebrew consoles | PS Vita, PS3 and PSP modules in `wiistero-homebrew` ([5.7](#57-homebrew-consoles-remaining-work)); emulator interop for all console modules in its CI | Each new module builds, passes conformance, and a pack is published |
 | **M6** | Broader hosted + mobile | Hosted matrix (Windows ARM64/x86, Linux arm64/armv7/x86/riscv64/musl; macOS and UWP are done); `hosted-posix` target; the `wiistero-mobile` repo (Android and Apple mobile); shared-lib C-ABI packs | All Tier 1/2 targets from the table produce attested packs |
 | **M7** | WebAssembly (non-JS games only) | `native_ws`/`native_rtc`/`native_crypto`/single-thread executor; the `wiistero-platform-wasm` pack with its glue file; headless-browser interop vs Trystero; a Unity WebGL sample | A WASM game tab ↔ a Trystero page in another tab ↔ a Wii (emulator) interoperate |
@@ -1436,7 +1432,7 @@ typedef struct wsp_platform {
 
 ## Appendix D: workflow sketches
 
-Core `ci.yml`, homebrew's `release.yml`, `core-bump.yml` and the canary exist as real files ([docs/ci.md](docs/ci.md)). What remains is the
+Core `ci.yml`, homebrew's `release.yml` and `core-bump.yml` exist as real files ([docs/ci.md](docs/ci.md)). What remains is the
 reusable pull-based bump that other platform repositories would call:
 
 ### D.3 A platform repo's auto-bump (pull-based fallback)

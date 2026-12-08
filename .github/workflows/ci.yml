@@ -131,12 +131,13 @@ jobs:
           node run-robustness.mjs --max-seconds 900
         env:
           WIISTERO_PEER: ${{ github.workspace }}/build/tests/interop/${{ matrix.os == 'windows-latest' && 'Release/wiistero_interop_peer.exe' || 'wiistero_interop_peer' }}
+      - name: Install the interop npm packages
+        # The rehearsal below uses the interop scenarios and their packages; the interop step above (which also installs them) may have been skipped.
+        working-directory: tests/interop
+        run: npm install
       - name: Hardware-test workflow rehearsal (desktop agent)
         working-directory: tests/hardware
-        # The orchestrator uses the interop scenarios and their npm packages, which the interop step above may have skipped.
-        run: |
-          npm install --prefix ../interop
-          node rehearse.mjs --quick --max-seconds 600
+        run: node rehearse.mjs --quick --max-seconds 600
         env:
           WIISTERO_AGENT: ${{ github.workspace }}/build/tests/hardware/${{ matrix.os == 'windows-latest' && 'Release/wiistero_hwtest_agent.exe' || 'wiistero_hwtest_agent' }}
       - name: Stage the pre-built pack
