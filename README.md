@@ -30,6 +30,14 @@ while (running) {
 room->leave();
 ```
 
+## Why does this exist?
+
+In November of 2026, I was developing a game on Phaser, and was using Trystero. Initially the scope of the game was just web, but it quickly grew to the point I wanted to publish to more hardware. I developed Wiistero as a native-code alternative to Trystero for non-JavaScript games. This allowed me to port my game (through tedious rewrites) to homebrew consoles like the 3DS and Wii, while maintaining compatibility with the existing Phaser version of my game. Wiistero was built with this interoperability and a minimal footprint in mind.
+
+Often times, indie developers are unable to afford the excessive costs of maintaining authoritative servers for multiplayer functionality, or simply want to develop a game with multiplayer that outlasts them as a developer. In the past, using peer-to-peer multiplayer has been mostly restricted to those using JavaScript-powered game engines, and porting multiplayer functionality to devices without JavaScript support becomes impossible.
+
+Wiistero solves this by making serverless multiplayer widely available for native games; implementing WebRTC-backed P2P. Games powered by P2P can outlast their developers, relying on free and public infrastructure (like STUN/TURN servers) to function almost indefinitely. At the same time, the lack of server infrastructure for games can heavily reduce costs for developers of including multiplayer functionality, in some cases, to zero.
+
 ## Features
 
 * **Rooms and actions**: named message channels with text, JSON and binary payloads, broadcast or targeted sends, metadata,
