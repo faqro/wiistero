@@ -57,25 +57,28 @@ console, Android and iOS packs) are in [Installation](docs/getting-started/insta
 
 ## Supported platforms
 
-| Platform | Target IDs | Status | Details |
-| --- | --- | --- | --- |
-| Windows, Linux | `windows-x64`, `linux-x64-gnu` | ✅ | [Desktop](docs/platforms/desktop.md) |
-| macOS | `macos-arm64`, `macos-x64`, `macos-universal` | 🧪 | [Desktop](docs/platforms/desktop.md) |
-| Windows UWP | `windows-uwp-x64`, `windows-uwp-arm64` | 🧪 | [UWP](docs/platforms/uwp.md) |
-| Nintendo Wii | `wii-ppc` | ✅ | [Wii](docs/platforms/wii.md) |
-| Nintendo 3DS | `3ds-armv6k` | ✅ | [3DS](docs/platforms/3ds.md) |
-| Nintendo Wii U | `wiiu-ppc` | 🧪 | [Wii U](docs/platforms/wiiu.md) |
-| Android | `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86` | 🧪 | [Android](docs/platforms/android.md) |
-| iOS | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim` | 🧪 | [iOS](docs/platforms/ios.md) |
-| tvOS, visionOS | `tvos-*`, `visionos-*` | ❌ | [iOS](docs/platforms/ios.md#tvos-and-visionos) |
-| PS Vita, PS3, PSP, WASM | | 🚧 | [Roadmap](docs/roadmap.md) |
-| Switch, PlayStation 4/5, Xbox | | 🔭 | private platform modules are possible, see [Platform development](docs/platform-development/README.md) |
+| Platform | Status | Location |
+| --- | --- | --- |
+| Windows (`hosted`) | ✅ | core |
+| Windows UWP (`uwp`) | 🧪 | core |
+| Linux (`hosted`) | ✅ | core |
+| macOS (`hosted`) | 🧪 | core |
+| Nintendo Wii (`wii-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo 3DS (`3ds-armv6k`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo Wii U (`wiiu-ppc`) | 🧪 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Android (`android-*`) | 🧪 | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) |
+| iOS (`ios-*`) | 🧪 | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) |
+| tvOS (`tvos-*`) | ❌ | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) (written, not built yet) |
+| visionOS (`visionos-*`) | ❌ | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) (written, not built yet) |
+| PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PSP | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| WASM | 🚧 | faqro/wiistero-platform-wasm (planned) |
+| Nintendo Switch/Switch 2 | 🔭 | . |
+| Playstation 4/5 | 🔭 | . |
+| Xbox One/Series | 🔭 | . |
 
-✅ verified on real hardware or the platform's CI · 🧪 builds, verified in an emulator or not yet run on real hardware · ❌ written, not built or run yet ·
-🚧 coming soon · 🔭 potential future support. The details behind each rating are on the platform pages.
-
-The console, Android and iOS platform modules live in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) and
-[wiistero-mobile](https://github.com/faqro/wiistero-mobile); their documentation is part of this repository's [docs](docs/README.md).
+✅ verified · 🧪 untested · ⚠️ known issues · ❌ not functional/built · 🚧 coming soon · 🔭 potential future support
 
 ## Documentation
 
