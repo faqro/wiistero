@@ -1,7 +1,8 @@
 // Signaling state machine: port of Trystero 0.27.0 core/dist/strategy.mjs (announce loop) and
 // signal-handler.mjs (offer/answer/candidate exchange, glare resolution, retries, expiry).
 #include <cstring>
-
+#include <map>
+#include <mutex>
 #include "core/room_core.hpp"
 #include "protocol/trystero.hpp"
 #include "utils/util.hpp"
@@ -493,13 +494,18 @@ void RoomCore::reportSdpFailure(PeerState& state, const std::string& peerId) {
 }
 
 void RoomCore::reportDecryptErr(const std::string& peerId, const std::string& stage) {
-    static thread_local std::map<std::string, uint64_t> recent;
+    // A shared, locked map rather than thread_local: not every platform's toolchain supports thread-local storage.
+    static std::mutex recentMutex;
+    static std::map<std::string, uint64_t> recent;
     std::string key = peerId + ":" + stage;
     uint64_t now = engine_.nowMs();
-    auto it = recent.find(key);
-    if (it != recent.end() && util::elapsedMs(now, it->second) < 60000) return;
-    if (recent.size() > 512) recent.clear();
-    recent[key] = now;
+    {
+        std::lock_guard<std::mutex> lock(recentMutex);
+        auto it = recent.find(key);
+        if (it != recent.end() && util::elapsedMs(now, it->second) < 60000) return;
+        if (recent.size() > 512) recent.clear();
+        recent[key] = now;
+    }
     emitError("decrypt-failed", "failed to decrypt " + stage + " (incorrect password or corrupted signal)", peerId);
 }
 
