@@ -10,7 +10,7 @@
  *   - run time: the host calls wsp_platform_register() before the first Client::initialize(), which overrides the
  *     linked platform (an engine that owns the network stack, a test double).
  *
- * See docs/platforms.md.
+ * See docs/platform-development/spi.md.
  */
 #ifndef WIISTERO_SPI_PLATFORM_H
 #define WIISTERO_SPI_PLATFORM_H

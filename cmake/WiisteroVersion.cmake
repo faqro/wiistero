@@ -6,7 +6,7 @@
 #   WIISTERO_REVISION           4                the Nth Wiistero release for that protocol version
 #   WIISTERO_PLATFORM_PATCH     0                the -p<K> suffix (platform-only rebuilds), 0 when absent
 #
-# The grammar is the single source of truth shared with scripts/wiistero_version.py (docs/versioning.md).
+# The grammar is the single source of truth shared with scripts/wiistero_version.py (docs/reference/versioning.md).
 
 function(wiistero_parse_version version_file)
     file(STRINGS "${version_file}" version_string LIMIT_COUNT 1)

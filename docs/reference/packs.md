@@ -2,7 +2,7 @@
 
 A **pack** is one target's complete Wiistero library for one release: the core, that target's platform module and the
 dependencies (mbedTLS, libdatachannel with libjuice and usrsctp), built together with the target's toolchain. A game picks exactly
-one pack per target. How to use one: [using.md](using.md).
+one pack per target. How to use one: [Installation](../getting-started/installation.md).
 
 ## Contents
 
@@ -55,7 +55,7 @@ added to the release workflow's matrix as runners are available.
 
 ## The manifest
 
-[`schemas/pack-manifest.schema.json`](../schemas/pack-manifest.schema.json) is the JSON schema. The fields that matter:
+[`schemas/pack-manifest.schema.json`](../../schemas/pack-manifest.schema.json) is the JSON schema. The fields that matter:
 
 ```json
 {
@@ -83,17 +83,17 @@ the project asked for, or whose `spi_version` it does not support. The `archive.
 
 ## How a pack is built
 
-1. `cmake --build <build> --target wiistero_pack` (defined in [`cmake/WiisteroPack.cmake`](../cmake/WiisteroPack.cmake)) stages
+1. `cmake --build <build> --target wiistero_pack` (defined in [`cmake/WiisteroPack.cmake`](../../cmake/WiisteroPack.cmake)) stages
    `include/`, `lib/`, `cmake/`, `LICENSE`, `NOTICE.txt` and whatever the platform module adds (`wiistero_platform_configure_pack()`) in
    `<build>/pack/stage`. The static libraries and their order are discovered from the CMake targets, so a dependency bump cannot make the
    pack drift from the build.
 2. `scripts/make_pack.py --stage ... --target <id> --git <url> --tag <tag> --commit <sha>` adds `wiistero-pack.json` (with the SHA-256
    of every file), creates the archive and the standalone manifest and checksum.
-3. The repository's `release.yml` attests and publishes the assets. See [ci.md](ci.md).
+3. The repository's `release.yml` attests and publishes the assets. See [Publishing a platform](../platform-development/publishing.md).
 
 A platform module tells the pack what a consumer needs through variables in its `platform.cmake`:
 `WIISTERO_PLATFORM_PACK_TARGETS` (extra static libraries), `_LINK_LIBRARIES`, `_LINK_OPTIONS`, `_COMPILE_DEFINITIONS`,
-`_FIND_DEPENDENCIES` ([platforms.md](platforms.md)).
+`_FIND_DEPENDENCIES` ([platform module reference](../platform-development/module-reference.md)).
 
 ## Variants and platform patches
 

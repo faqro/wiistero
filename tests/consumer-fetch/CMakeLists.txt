@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(wiistero_fetch_consumer LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
-# How a game downloads a pre-built pack from a GitHub release (docs/packs.md). The defaults below name the first-party
+# How a game downloads a pre-built pack from a GitHub release (docs/reference/packs.md). The defaults below name the first-party
 # repository; CI points BASE_URL at a local directory laid out like a release to test this without publishing.
 #   cmake -S tests/consumer-fetch -B build-consumer-fetch -DWIISTERO_TARGET=linux-x64-gnu -DWIISTERO_TAG=v0.27.0a4
 #         [-DWIISTERO_BASE_URL=file:///path/to/dir-containing-v0.27.0a4]

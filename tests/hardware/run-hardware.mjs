@@ -7,7 +7,7 @@
 //        [--turn-url turn:host:3478 --turn-user u --turn-pass p]      adds a relay-only (TURN) scenario
 //        [--manual [--seconds 900] [--web-port 8080] [--app a --room r --strategy nostr|mqtt]]   browser testing
 //
-// See docs/hardware-testing.md.
+// See docs/platform-development/testing.md.
 import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'

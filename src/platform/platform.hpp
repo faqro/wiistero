@@ -6,7 +6,7 @@
 
 // The core's view of the platform: thin wrappers over the active wsp_platform table (include/wiistero/spi/platform.h),
 // which is the platform module linked into the library or the one the host registered at run time.
-// See docs/platforms.md.
+// See docs/platform-development/README.md.
 namespace wiistero {
 namespace platform {
 

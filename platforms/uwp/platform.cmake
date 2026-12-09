@@ -9,7 +9,7 @@
 # The result is a static library for the AppContainer; it links into a UWP app (C++/WinRT, C++/CX, Unity IL2CPP, ...).
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     message(FATAL_ERROR "The uwp module builds for the Universal Windows Platform: pass -DCMAKE_SYSTEM_NAME=WindowsStore "
-                        "-DCMAKE_SYSTEM_VERSION=10.0 with a Visual Studio generator (docs/platforms.md). Desktop Windows uses the "
+                        "-DCMAKE_SYSTEM_VERSION=10.0 with a Visual Studio generator (docs/platforms/uwp.md). Desktop Windows uses the "
                         "hosted module.")
 endif()
 

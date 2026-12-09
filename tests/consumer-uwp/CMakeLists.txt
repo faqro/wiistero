@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(wiistero_uwp_consumer LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
-# A UWP app consuming the windows-uwp-* pack. Built in the same environment as the pack (docs/platforms.md):
+# A UWP app consuming the windows-uwp-* pack. Built in the same environment as the pack (docs/platforms/uwp.md):
 #   vcvarsall x64 uwp, then
 #   cmake -S tests/consumer-uwp -B build-consumer-uwp -G Ninja -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 ^
 #         -DCMAKE_PREFIX_PATH=<unpacked pack>

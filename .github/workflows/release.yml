@@ -178,7 +178,7 @@ jobs:
           Platform SPI version: ${spi}.
 
           Pre-built packs: use \`wiistero_use_prebuilt(TARGET <id> TAG ${{ needs.plan.outputs.tag }})\` (cmake/WiisteroFetch.cmake) or download
-          \`wiistero-${{ needs.plan.outputs.version }}-<target>.*\` below. See docs/packs.md. Console packs are published by
+          \`wiistero-${{ needs.plan.outputs.version }}-<target>.*\` below. See docs/reference/packs.md. Console packs are published by
           wiistero-homebrew under the same tag.
           EOF
       - name: Create the release
@@ -191,7 +191,7 @@ jobs:
             || gh release upload "${{ needs.plan.outputs.tag }}" dist/* --clobber
 
   notify-downstream:
-    # First-party platform repositories are told right away; every other platform repository polls (docs/ci.md).
+    # First-party platform repositories are told right away; every other platform repository polls (docs/platform-development/publishing.md).
     needs: [plan, release]
     runs-on: ubuntu-latest
     steps:

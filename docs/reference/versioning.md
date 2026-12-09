@@ -28,7 +28,7 @@ Rules:
 
 ## Where the version lives
 
-* The `VERSION` file holds the full string (`0.27.0a4`). CMake parses it ([`cmake/WiisteroVersion.cmake`](../cmake/WiisteroVersion.cmake))
+* The `VERSION` file holds the full string (`0.27.0a4`). CMake parses it ([`cmake/WiisteroVersion.cmake`](../../cmake/WiisteroVersion.cmake))
   into `WIISTERO_VERSION_STRING`, `WIISTERO_PROTOCOL_VERSION` (`0.27.0`, also the numeric `project(VERSION)` since CMake rejects
   letters there), `WIISTERO_STAGE` and `WIISTERO_REVISION`.
 * `<wiistero/version.hpp>` (generated, included by `<wiistero/wiistero.hpp>`) exposes `WIISTERO_VERSION_STRING`,

@@ -72,7 +72,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(wiistero PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-# Pre-built packs: the wiistero_pack target (cmake/WiisteroPack.cmake, docs/packs.md).
+# Pre-built packs: the wiistero_pack target (cmake/WiisteroPack.cmake, docs/reference/packs.md).
 include(cmake/WiisteroPack.cmake)
 wiistero_pack_create(wiistero)
 

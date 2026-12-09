@@ -2,7 +2,7 @@
 """Wiistero release versions: <trystero-version><stage><N>[-p<K>], for example 0.27.0r5 or 0.27.0a3.
 
 The grammar is the single source of truth for the CLI tooling and the workflows (cmake/WiisteroVersion.cmake implements the
-same one). See docs/versioning.md.
+same one). See docs/reference/versioning.md.
 
     wiistero_version.py parse 0.27.0r5            print the parsed fields as JSON
     wiistero_version.py compare 0.27.0a3 0.27.0r1 print -1, 0 or 1

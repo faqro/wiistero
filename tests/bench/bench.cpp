@@ -1,4 +1,4 @@
-// Core microbenchmarks (docs/performance.md). Build with -DWIISTERO_BUILD_BENCH=ON and run wiistero_bench.
+// Core microbenchmarks (docs/guides/tuning.md). Build with -DWIISTERO_BUILD_BENCH=ON and run wiistero_bench.
 //
 // Each number answers one question about an optimization, so a change can be measured before and after:
 //   pbkdf2          how long a Trystero password-room key derivation takes (600 000 iterations) with the library's code

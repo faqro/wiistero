@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layering lint: the core must not know about any specific platform (docs/platforms.md).
+"""Layering lint: the core must not know about any specific platform (docs/platform-development/README.md).
 
 Checks the core's own files (src/, include/, cmake/, CMakeLists.txt, tests/, examples/, scripts/ but NOT platforms/, docs/ or
 the tooling that lists platforms) for
@@ -20,7 +20,7 @@ CHECK = ["src", "include", "cmake", "CMakeLists.txt", "tests", "examples"]
 SKIP_DIRS = {"node_modules", "fixtures", "build"}
 SKIP_FILES = {"WiiToolchain.cmake", "3DSToolchain.cmake"}  # stubs that only print where the files moved
 # The consumer-side fetch helper deliberately carries the one name -> URL mapping the project keeps: the first-party
-# repositories for the targets they publish (docs/packs.md). It is a download helper, not part of the library.
+# repositories for the targets they publish (docs/reference/packs.md). It is a download helper, not part of the library.
 EXEMPT_FILES = {"cmake/WiisteroFetch.cmake", "tests/consumer-fetch/CMakeLists.txt"}
 TEXT_EXT = {".c", ".cc", ".cpp", ".h", ".hpp", ".in", ".cmake", ".txt", ".mjs", ".js", ".json", ".html"}
 

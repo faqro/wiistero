@@ -1,6 +1,6 @@
 #pragma once
 
-// Generated from include/wiistero/version.hpp.in by CMake. See docs/versioning.md.
+// Generated from include/wiistero/version.hpp.in by CMake. See docs/reference/versioning.md.
 
 /// Release version: <trystero-version><stage><N>, for example "0.27.0r5" (the 5th stable Wiistero release that speaks
 /// the Trystero 0.27.0 wire protocol) or "0.27.0a3" (the 3rd alpha).

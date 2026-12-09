@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 
 # How a game uses an unpacked pre-built pack (no Wiistero, mbedTLS or libdatachannel compile):
 #   cmake -S tests/consumer-pack -B build-consumer-pack -DCMAKE_PREFIX_PATH=<unpacked pack>
-# or let cmake/WiisteroFetch.cmake download and unpack one (docs/packs.md).
+# or let cmake/WiisteroFetch.cmake download and unpack one (docs/reference/packs.md).
 find_package(wiistero 0.27 CONFIG REQUIRED)
 
 add_executable(consumer ../consumer/main.cpp)

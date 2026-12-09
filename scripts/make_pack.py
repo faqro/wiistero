@@ -5,7 +5,7 @@
         --git https://github.com/faqro/wiistero --tag v0.27.0a4 --commit <sha> [--module platforms/hosted] \\
         [--toolchain "gcc 13.2"] [--variant lite] [--distribution public]
 
-Writes, into --out (names derive from the version and target, see docs/packs.md):
+Writes, into --out (names derive from the version and target, see docs/reference/packs.md):
 
     wiistero-<ver>-<target>.tar.xz           (.zip for windows-* targets)  the pack
     wiistero-<ver>-<target>.pack.json        the manifest, also stored inside the archive as wiistero-pack.json

@@ -1,4 +1,4 @@
-# Pre-built packs: stages everything a consumer needs to use Wiistero without building it (see docs/packs.md).
+# Pre-built packs: stages everything a consumer needs to use Wiistero without building it (see docs/reference/packs.md).
 #
 #   include(WiisteroPack)
 #   wiistero_pack_create(<wiistero target>)

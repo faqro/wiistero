@@ -1,5 +1,5 @@
 # Uses a pre-built Wiistero pack: downloads it from the GitHub release of the repository and tag you name, verifies it and
-# makes `wiistero::wiistero` available. Nothing is built, and nothing needs to be registered anywhere (docs/packs.md).
+# makes `wiistero::wiistero` available. Nothing is built, and nothing needs to be registered anywhere (docs/reference/packs.md).
 #
 #   include(WiisteroFetch.cmake)       # vendor this file, or download it from the core repository at the tag you use
 #   wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a4)
@@ -7,7 +7,7 @@
 #   target_link_libraries(mygame PRIVATE wiistero::wiistero)
 #
 # Arguments:
-#   TARGET <id>        The target the pack was built for (docs/packs.md lists the IDs). Required.
+#   TARGET <id>        The target the pack was built for (docs/reference/packs.md lists the IDs). Required.
 #   GIT <url>          The repository that publishes the pack (any GitHub URL, or give BASE_URL). Default: the first-party
 #                      repository for the target (the core for hosted targets, wiistero-homebrew for wii-ppc, 3ds-armv6k and wiiu-ppc,
 #                      wiistero-mobile for android-*, ios-*, tvos-* and visionos-*).
@@ -26,7 +26,7 @@ set(WIISTERO_FIRST_PARTY_CORE_URL "https://github.com/faqro/wiistero" CACHE STRI
 set(WIISTERO_FIRST_PARTY_HOMEBREW_URL "https://github.com/faqro/wiistero-homebrew" CACHE STRING "Repository for wii-ppc / 3ds-armv6k / wiiu-ppc")
 set(WIISTERO_FIRST_PARTY_MOBILE_URL "https://github.com/faqro/wiistero-mobile" CACHE STRING "Repository for android-* / ios-* / tvos-* / visionos-*")
 
-# The newest tag from a list, by the release version ordering (docs/versioning.md): a < b < rc < r, then the numbers.
+# The newest tag from a list, by the release version ordering (docs/reference/versioning.md): a < b < rc < r, then the numbers.
 function(wiistero_latest_tag out)
     cmake_parse_arguments(ARG "PRE" "" "TAGS" ${ARGN})
     set(keys "")

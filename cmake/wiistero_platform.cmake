@@ -13,7 +13,7 @@
 #                                              WIISTERO_PLATFORM, or the directory name when that is not set.
 #
 # A platform repository (for example wiistero-homebrew) normally does the latter from its own CMakeLists.txt and adds the
-# core with add_subdirectory()/FetchContent. See docs/platforms.md.
+# core with add_subdirectory()/FetchContent. See docs/platform-development/README.md.
 #
 # platform.cmake describes the module to the build. It can set (everything but the sources is optional):
 #
