@@ -2,10 +2,24 @@ name: ci
 
 # Path-filtered: each job runs only when something it depends on changed (docs/ci.md). `ci-required` is the one status
 # check to require in branch protection: it passes when every job that ran passed, and ignores jobs that were skipped.
+# Changes that only touch documentation (docs/, Markdown files, LICENSE, git settings) do not start this workflow at all (paths-ignore).
+# Anything else starts it, and the path filters below then pick the jobs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
   workflow_dispatch:
 
 concurrency:
