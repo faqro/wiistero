@@ -86,20 +86,23 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 | Platform | Status | Location |
 | --- | --- | --- |
 | Windows (`hosted`) | ✅ | core |
-| Windows UWP (`uwp`) | ⚠️ | core |
+| Windows UWP (`uwp`) | 🧪 | core |
 | Linux (`hosted`) | ✅ | core |
-| macOS (`hosted`) | ⚠️ | core |
+| macOS (`hosted`) | 🧪 | core |
 | Nintendo Wii (`wii-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Nintendo 3DS (`3ds-armv6k`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
-| Nintendo Wii U (`wiiu-ppc`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo Wii U (`wiiu-ppc`) | 🧪 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PSP | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Android | 🚧 | faqro/wiistero-mobile (planned) |
 | iOS | 🚧 | faqro/wiistero-mobile (planned) |
 | WASM | 🚧 | faqro/wiistero-platform-wasm (planned) |
+| Nintendo Switch/Switch 2 | 🔭 | . |
+| Playstation 4/5 | 🔭 | . |
+| Xbox One/Series | 🔭 | . |
 
-✅ fully functional · ⚠️ working with known problems · ❌ not working · 🚧 coming soon
+✅ fully functional · 🧪 untested · ⚠️ working with known problems · ❌ not working · 🚧 coming soon · 🔭 potential future support
 
 macOS (arm64, Intel and universal) and Windows UWP (x64, ARM64) are implemented and build in CI, but their binaries have not been run on real hardware yet, hence ⚠️: [docs/platforms.md](docs/platforms.md) lists what is verified and what is not.
 
