@@ -46,6 +46,8 @@ own manifest: a platform repository introduces its IDs without any change to the
 | `macos-arm64`, `macos-x64`, `macos-universal` | the core repository, every release | `hosted` (deployment target 11.0) |
 | `windows-uwp-x64`, `windows-uwp-arm64` | the core repository, every release | `uwp` (static libraries for the AppContainer; the ARM64 pack is best effort) |
 | `wii-ppc`, `3ds-armv6k`, `wiiu-ppc` | wiistero-homebrew, every core release | `wii`, `3ds`, `wiiu` |
+| `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86` | [wiistero-mobile](https://github.com/faqro/wiistero-mobile), every core release (plus a Prefab `.aar`) | `android` |
+| `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim` | wiistero-mobile, every core release (plus `Wiistero.xcframework`) | `apple-mobile` (the module reports `ios`; tvOS and visionOS ids exist but are experimental) |
 | anything else (`vita-armv7`, a private console, ...) | the repository you name with `GIT` | any module implementing the Platform SPI |
 
 More hosted targets (Windows ARM64/x86, Linux arm64/armv7/musl) need no new code (the hosted module is portable); they are

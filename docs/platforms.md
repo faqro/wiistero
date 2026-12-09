@@ -15,7 +15,7 @@ repository, in another repository, or in a private checkout. Adding a platform n
                           │
               include/wiistero/spi/platform.h        the Platform SPI (a C struct of function pointers)
         ┌───────────────┬─┴──────────────┬─────────────────────────────┐
-  platforms/hosted  platforms/uwp   platforms/null   a module in another repository (wiistero-homebrew: wii, 3ds; any other)
+  platforms/hosted  platforms/uwp   platforms/null   a module in another repository (wiistero-homebrew: wii, 3ds, wiiu; wiistero-mobile: android, ios; any other)
   Windows/macOS/    Windows UWP    no network
   Linux (POSIX)
 ```
@@ -26,6 +26,7 @@ repository, in another repository, or in a private checkout. Adding a platform n
 | `uwp` | `platforms/uwp/` (this repository) | Universal Windows Platform apps (AppContainer): see [uwp: Windows UWP](#uwp-windows-uwp) |
 | `null` | `platforms/null/` (this repository) | no network: proves that the core builds and passes its tests with no real platform; deterministic tests |
 | `wii`, `3ds`, `wiiu` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (`platforms/wii`, `platforms/3ds`, `platforms/wiiu`) | Nintendo Wii, 3DS and Wii U, built and released together |
+| `android`, `ios` | [wiistero-mobile](https://github.com/faqro/wiistero-mobile) (`platforms/android`, `platforms/apple-mobile`) | Android (NDK) and iOS/tvOS/visionOS (Xcode), built and released together; both reuse this repository's `platforms/hosted/net_posix.cpp` for their sockets, like `uwp` reuses `net_win32.cpp` |
 | anything else | any repository (public or private) | see [Writing a platform module](#writing-a-platform-module) |
 
 The core, the public API and the wire protocol are identical on every target, so a console, a PC and a browser running Trystero can

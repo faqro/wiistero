@@ -9,7 +9,8 @@
 # Arguments:
 #   TARGET <id>        The target the pack was built for (docs/packs.md lists the IDs). Required.
 #   GIT <url>          The repository that publishes the pack (any GitHub URL, or give BASE_URL). Default: the first-party
-#                      repository for the target (the core for hosted targets, wiistero-homebrew for wii-ppc, 3ds-armv6k and wiiu-ppc).
+#                      repository for the target (the core for hosted targets, wiistero-homebrew for wii-ppc, 3ds-armv6k and wiiu-ppc,
+#                      wiistero-mobile for android-*, ios-*, tvos-* and visionos-*).
 #   TAG <tag>          A release tag, e.g. v0.27.0a4. Default: the newest *stable* tag (git ls-remote); PRE also allows
 #                      a/b/rc tags. Pin a tag in real projects.
 #   BASE_URL <url>     Where the release assets live for hosts that are not GitHub: <base_url>/<tag>/<asset>.
@@ -23,6 +24,7 @@
 
 set(WIISTERO_FIRST_PARTY_CORE_URL "https://github.com/faqro/wiistero" CACHE STRING "Repository for hosted targets")
 set(WIISTERO_FIRST_PARTY_HOMEBREW_URL "https://github.com/faqro/wiistero-homebrew" CACHE STRING "Repository for wii-ppc / 3ds-armv6k / wiiu-ppc")
+set(WIISTERO_FIRST_PARTY_MOBILE_URL "https://github.com/faqro/wiistero-mobile" CACHE STRING "Repository for android-* / ios-* / tvos-* / visionos-*")
 
 # The newest tag from a list, by the release version ordering (docs/versioning.md): a < b < rc < r, then the numbers.
 function(wiistero_latest_tag out)
@@ -74,6 +76,8 @@ function(wiistero_use_prebuilt)
     if(NOT ARG_GIT AND NOT ARG_BASE_URL)
         if(ARG_TARGET MATCHES "^(wii-ppc|3ds-armv6k|wiiu-ppc)$")
             set(ARG_GIT "${WIISTERO_FIRST_PARTY_HOMEBREW_URL}")
+        elseif(ARG_TARGET MATCHES "^(android|ios|tvos|visionos)-")
+            set(ARG_GIT "${WIISTERO_FIRST_PARTY_MOBILE_URL}")
         elseif(ARG_TARGET MATCHES "^(windows|macos|linux|freebsd)-")
             set(ARG_GIT "${WIISTERO_FIRST_PARTY_CORE_URL}")
         else()
@@ -157,7 +161,9 @@ function(wiistero_use_prebuilt)
         file(REMOVE_RECURSE "${download_dir}")
     endif()
 
-    find_package(wiistero CONFIG REQUIRED PATHS "${ARG_DEST}/cmake" NO_DEFAULT_PATH)
+    # NO_CMAKE_FIND_ROOT_PATH: the pack is where we unpacked it, whatever the toolchain's find-root rules say (the Android NDK's
+    # toolchain restricts find_package() to its sysroot).
+    find_package(wiistero CONFIG REQUIRED PATHS "${ARG_DEST}/cmake" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     set(WIISTERO_VERSION_STRING "${wiistero_VERSION_STRING}" PARENT_SCOPE)
     set(WIISTERO_PACK_DIR "${ARG_DEST}" PARENT_SCOPE)
     set(WIISTERO_PACK_MANIFEST "${manifest_file}" PARENT_SCOPE)

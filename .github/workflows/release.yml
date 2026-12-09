@@ -195,11 +195,13 @@ jobs:
     needs: [plan, release]
     runs-on: ubuntu-latest
     steps:
-      - name: Tell wiistero-homebrew
+      - name: Tell wiistero-homebrew and wiistero-mobile
         env:
           TOKEN: ${{ secrets.DOWNSTREAM_DISPATCH_TOKEN }}
         run: |
-          if [ -z "$TOKEN" ]; then echo "DOWNSTREAM_DISPATCH_TOKEN is not set: wiistero-homebrew will notice on its next poll"; exit 0; fi
-          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/faqro/wiistero-homebrew/dispatches \
-            -d '{"event_type":"core-release","client_payload":{"tag":"${{ needs.plan.outputs.tag }}"}}'
+          if [ -z "$TOKEN" ]; then echo "DOWNSTREAM_DISPATCH_TOKEN is not set: wiistero-homebrew and wiistero-mobile will notice on their next poll"; exit 0; fi
+          for repo in wiistero-homebrew wiistero-mobile; do
+            curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/faqro/$repo/dispatches" \
+              -d '{"event_type":"core-release","client_payload":{"tag":"${{ needs.plan.outputs.tag }}"}}'
+          done

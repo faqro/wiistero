@@ -50,7 +50,11 @@ tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_T
 
 Because the console packs' version equals the core's, a game moves from one release to the next by changing a tag.
 
-### Console builds are not part of the core's CI
+### Console and mobile builds are not part of the core's CI
+
+**wiistero-mobile** (`release.yml`, `core-bump.yml`, `emulator.yml`) works the same way for Android (four ABIs, NDK on Linux runners) and iOS (three slices, macOS runners):
+`core-bump.yml` builds every target on the bump branch, and publishing a release builds the packs, an Android Prefab AAR and `Wiistero.xcframework` and attaches them.
+Its `emulator.yml` runs the interop scenarios on an Android emulator, on demand and nightly.
 
 The core's CI builds no console. A core change reaches the Wii, 3DS and Wii U only through wiistero-homebrew: its `core-bump` workflow builds all consoles once,
 on the branch that moves `core.lock` to the new core release, before it opens (and merges) the pull request. To try a core change against a

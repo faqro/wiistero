@@ -17,7 +17,8 @@ want*: a git URL and a tag. Nothing has to be registered anywhere for a reposito
 
 A pack is one target's complete library: headers, static libraries in link order, a CMake config file and a manifest. Every
 release of the core publishes the hosted targets; [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) publishes
-`wii-ppc`, `3ds-armv6k` and `wiiu-ppc` for the same version tag; any other platform repository publishes its own targets the same way
+`wii-ppc`, `3ds-armv6k` and `wiiu-ppc` and [wiistero-mobile](https://github.com/faqro/wiistero-mobile) the Android and iOS targets
+for the same version tag; any other platform repository publishes its own targets the same way
 ([packs.md](packs.md) lists the target IDs and the file layout).
 
 ### With CMake (recommended)
@@ -32,6 +33,7 @@ set(CMAKE_CXX_STANDARD 17)
 include(cmake/WiisteroFetch.cmake)
 wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a4)      # hosted targets: published by github.com/faqro/wiistero
 # wiistero_use_prebuilt(TARGET wii-ppc TAG v0.27.0a4)         # console targets: github.com/faqro/wiistero-homebrew
+# wiistero_use_prebuilt(TARGET android-arm64-v8a TAG v0.27.0a4)   # mobile targets (android-*, ios-*): github.com/faqro/wiistero-mobile
 # wiistero_use_prebuilt(TARGET vita-armv7 GIT https://github.com/someone/wiistero-vita TAG v0.27.0a4)   # any other platform (hypothetical example)
 
 add_executable(mygame main.cpp)
