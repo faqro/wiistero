@@ -1,0 +1,14 @@
+{
+  "api": "API",
+  "sdk": "SDK",
+  "spi": "SPI",
+  "uwp": "UWP",
+  "ios": "iOS",
+  "wii": "Wii",
+  "wiiu": "Wii-U",
+  "3ds": "3DS",
+  "mqtt": "MQTT",
+  "sdp": "SDP",
+  "ice": "ICE",
+  "wsrelay": "WS-Relay"
+}

@@ -1,0 +1,53 @@
+name: wiki
+
+# Publishes docs/ to the repository's GitHub Wiki. Runs only for pushes to main that change a file under docs/.
+# scripts/build_wiki.py flattens docs/ into wiki pages (rewriting links, generating _Sidebar.md and _Footer.md); this workflow
+# then replaces the wiki's content with the result. docs/ is the source of truth: edits made in the wiki itself are overwritten.
+#
+# One-time setup: enable Wikis (Settings > Features) and create the first page in the web UI once, because GitHub only creates
+# the wiki's git repository then. After that this workflow keeps it up to date with the built-in GITHUB_TOKEN.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the wiki pages from docs/
+        run: python3 scripts/build_wiki.py --repo "${{ github.repository }}" --branch "${{ github.ref_name }}" --out wiki-out
+
+      - name: Clone the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git clone "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.wiki.git" wiki; then
+            echo "::error::Could not clone the wiki. Enable Wikis in the repository settings and create the first page once (Wiki tab > Create the first page)."
+            exit 1
+          fi
+
+      - name: Replace the wiki content and push
+        run: |
+          cd wiki
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r ../wiki-out/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync docs/ from ${{ github.sha }}"
+          git push origin HEAD
