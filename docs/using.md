@@ -17,7 +17,7 @@ want*: a git URL and a tag. Nothing has to be registered anywhere for a reposito
 
 A pack is one target's complete library: headers, static libraries in link order, a CMake config file and a manifest. Every
 release of the core publishes the hosted targets; [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) publishes
-`wii-ppc` and `3ds-armv6k` for the same version tag; any other platform repository publishes its own targets the same way
+`wii-ppc`, `3ds-armv6k` and `wiiu-ppc` for the same version tag; any other platform repository publishes its own targets the same way
 ([packs.md](packs.md) lists the target IDs and the file layout).
 
 ### With CMake (recommended)
@@ -54,8 +54,8 @@ into `<build>/_wiistero/<target>-<tag>` (reused on later configures) and calls `
 | `DEST <dir>` | where to unpack |
 
 Cross-compiling for a console: pass the console's toolchain file when you configure *your* project (the pack only contains static
-libraries; it brings no toolchain). For the Wii and 3DS that is `toolchains/WiiToolchain.cmake` / `toolchains/3DSToolchain.cmake`
-from wiistero-homebrew, or devkitPro's own. The pack's link line already contains the platform libraries (`ogc m`, `ctru m`) and
+libraries; it brings no toolchain). For the Wii, 3DS and Wii U that is `toolchains/WiiToolchain.cmake` / `toolchains/3DSToolchain.cmake` / `toolchains/WiiUToolchain.cmake`
+from wiistero-homebrew, or devkitPro's own. The pack's link line already contains the platform libraries (`ogc m`, `ctru m`, `wut m`) and
 the `--wrap` options.
 
 ### Without the helper

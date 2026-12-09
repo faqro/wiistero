@@ -9,7 +9,7 @@
     "name": { "const": "wiistero" },
     "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(a|b|rc|r)[0-9]+(-p[0-9]+)?$", "description": "Release version <trystero-version><stage><N>[-p<K>]" },
     "platform_patch": { "type": "integer", "minimum": 0 },
-    "target": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9_]+)*$", "description": "Target id, for example linux-x64-gnu, windows-x64, wii-ppc, 3ds-armv6k" },
+    "target": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9_]+)*$", "description": "Target id, for example linux-x64-gnu, windows-x64, wii-ppc, 3ds-armv6k, wiiu-ppc" },
     "variant": { "type": "string" },
     "core_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(a|b|rc|r)[0-9]+(-p[0-9]+)?$" },
     "source": {

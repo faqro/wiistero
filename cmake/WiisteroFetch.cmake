@@ -9,7 +9,7 @@
 # Arguments:
 #   TARGET <id>        The target the pack was built for (docs/packs.md lists the IDs). Required.
 #   GIT <url>          The repository that publishes the pack (any GitHub URL, or give BASE_URL). Default: the first-party
-#                      repository for the target (the core for hosted targets, wiistero-homebrew for wii-ppc and 3ds-armv6k).
+#                      repository for the target (the core for hosted targets, wiistero-homebrew for wii-ppc, 3ds-armv6k and wiiu-ppc).
 #   TAG <tag>          A release tag, e.g. v0.27.0a4. Default: the newest *stable* tag (git ls-remote); PRE also allows
 #                      a/b/rc tags. Pin a tag in real projects.
 #   BASE_URL <url>     Where the release assets live for hosts that are not GitHub: <base_url>/<tag>/<asset>.
@@ -22,7 +22,7 @@
 # Sets WIISTERO_VERSION_STRING, WIISTERO_PACK_DIR and WIISTERO_PACK_MANIFEST in the caller (pack mode).
 
 set(WIISTERO_FIRST_PARTY_CORE_URL "https://github.com/faqro/wiistero" CACHE STRING "Repository for hosted targets")
-set(WIISTERO_FIRST_PARTY_HOMEBREW_URL "https://github.com/faqro/wiistero-homebrew" CACHE STRING "Repository for wii-ppc / 3ds-armv6k")
+set(WIISTERO_FIRST_PARTY_HOMEBREW_URL "https://github.com/faqro/wiistero-homebrew" CACHE STRING "Repository for wii-ppc / 3ds-armv6k / wiiu-ppc")
 
 # The newest tag from a list, by the release version ordering (docs/versioning.md): a < b < rc < r, then the numbers.
 function(wiistero_latest_tag out)
@@ -72,7 +72,7 @@ function(wiistero_use_prebuilt)
         message(FATAL_ERROR "wiistero_use_prebuilt: TARGET <id> is required (for example windows-x64, wii-ppc)")
     endif()
     if(NOT ARG_GIT AND NOT ARG_BASE_URL)
-        if(ARG_TARGET MATCHES "^(wii-ppc|3ds-armv6k)$")
+        if(ARG_TARGET MATCHES "^(wii-ppc|3ds-armv6k|wiiu-ppc)$")
             set(ARG_GIT "${WIISTERO_FIRST_PARTY_HOMEBREW_URL}")
         elseif(ARG_TARGET MATCHES "^(windows|macos|linux|freebsd)-")
             set(ARG_GIT "${WIISTERO_FIRST_PARTY_CORE_URL}")

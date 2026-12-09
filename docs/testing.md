@@ -56,7 +56,7 @@ two plain Trystero peers.)
 ## Hardware tests (consoles)
 
 The same interop scenario (`tests/interop/scenario.mjs`) runs against a peer on a **console**, driven by an orchestrator on
-your PC (`tests/hardware/run-hardware.mjs`): the console app (for the Wii and 3DS in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew),
+your PC (`tests/hardware/run-hardware.mjs`): the console app (for the Wii, 3DS and Wii U in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew),
 which builds it from this repository's `tests/hardware/agent.hpp`) connects *out* to the PC,
 receives session configs and streams the peer's protocol lines back, so the scenarios need no changes. Procedure,
 options and the release-gate checklist: `docs/hardware-testing.md` in wiistero-homebrew.

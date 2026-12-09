@@ -25,7 +25,7 @@ repository, in another repository, or in a private checkout. Adding a platform n
 | `hosted` | `platforms/hosted/` (this repository) | Windows (Winsock), Linux, macOS and other POSIX hosts, any CPU architecture. The default |
 | `uwp` | `platforms/uwp/` (this repository) | Universal Windows Platform apps (AppContainer): see [uwp: Windows UWP](#uwp-windows-uwp) |
 | `null` | `platforms/null/` (this repository) | no network: proves that the core builds and passes its tests with no real platform; deterministic tests |
-| `wii`, `3ds` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (`platforms/wii`, `platforms/3ds`) | Nintendo Wii and 3DS, built and released together |
+| `wii`, `3ds`, `wiiu` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (`platforms/wii`, `platforms/3ds`, `platforms/wiiu`) | Nintendo Wii, 3DS and Wii U, built and released together |
 | anything else | any repository (public or private) | see [Writing a platform module](#writing-a-platform-module) |
 
 The core, the public API and the wire protocol are identical on every target, so a console, a PC and a browser running Trystero can

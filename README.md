@@ -2,7 +2,7 @@
 
 **A native C++ networking library for games that ports the [Trystero](https://github.com/dmotz/trystero) 0.27.0 wire protocol.**
 
-A browser app using the unmodified `trystero` (Nostr) or the `@trystero-p2p/mqtt`, `ws-relay`, `supabase`, `torrent` or `firebase` npm package and a game built with Wiistero can share a room. One shared C++ core; everything operating-system specific is a *platform module* behind a small Platform SPI ([docs/platforms.md](docs/platforms.md)). This repository contains the core, the **hosted** platform (Windows, Linux, macOS) and the **uwp** platform (Windows UWP); the Nintendo Wii and 3DS platforms live in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew), and any other platform can live in any repository (see [Platforms](#platforms)).
+A browser app using the unmodified `trystero` (Nostr) or the `@trystero-p2p/mqtt`, `ws-relay`, `supabase`, `torrent` or `firebase` npm package and a game built with Wiistero can share a room. One shared C++ core; everything operating-system specific is a *platform module* behind a small Platform SPI ([docs/platforms.md](docs/platforms.md)). This repository contains the core, the **hosted** platform (Windows, Linux, macOS) and the **uwp** platform (Windows UWP); the Nintendo Wii, 3DS and Wii U platforms live in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew), and any other platform can live in any repository (see [Platforms](#platforms)).
 
 ```cpp
 #include <wiistero/wiistero.hpp>
@@ -36,7 +36,7 @@ room->leave();
 | --- | --- |
 | Protocol compatibility with Trystero 0.27.0 (Nostr, MQTT, ws-relay, Supabase, Torrent and Firebase signaling, encryption, identities, handshake, v3 actions) | **Implemented and verified** against the real packages on hosted platforms (Windows/MinGW and Linux/GCC) |
 | Cross-play verified | unmodified Trystero on Google's libwebrtc ↔ Wiistero, both offer directions, trickle/non-trickle, password rooms, local **and real public** relays/brokers with TLS verification |
-| Nintendo Wii and 3DS | In [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (built and published together). Both build with the complete WebRTC stack, passed the interop scenarios in Dolphin / Azahar, and **passed the real-hardware release gate** on a Wii and a 3DS (release `v0.27.0a5`; see that repository's `docs/`) |
+| Nintendo Wii, 3DS and Wii U | In [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (built and published together). All three build with the complete WebRTC stack and passed the interop scenarios in Dolphin / Azahar / Cemu. The Wii and 3DS **passed the real-hardware release gate** (release `v0.27.0a5`); the Wii U (devkitPPC + WUT, core `v0.27.0a7` or later) has been verified in the Cemu emulator only and awaits the hardware gate (see that repository's `docs/`) |
 | Pre-built packs | Hosted packs (`windows-x64`, `linux-x64-gnu`) are built by this repository's release workflow; console packs by wiistero-homebrew |
 
 Version `0.27.0a4` is an alpha: the platform restructuring (platform modules, packs) is new. See [docs/versioning.md](docs/versioning.md).
@@ -91,9 +91,9 @@ signaling-only build. `tests/consumer/`, `tests/consumer-pack/` and `tests/consu
 | macOS (`hosted`) | ⚠️ | core |
 | Nintendo Wii (`wii-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Nintendo 3DS (`3ds-armv6k`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo Wii U (`wiiu-ppc`) | ⚠️ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
-| Wii U | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PSP | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Android | 🚧 | faqro/wiistero-mobile (planned) |
 | iOS | 🚧 | faqro/wiistero-mobile (planned) |
@@ -151,7 +151,7 @@ config.clock.syncFromRelays = true;                       // the Wii clock is lo
 * [Compatibility: what is and is not supported](docs/protocol/compatibility.md)
 * [Testing](docs/testing.md)
 * [Design plan](DESIGNPLAN.md): what is still planned (implemented items are documented in the guides above)
-* Console ports (Wii, 3DS: status, porting notes, hardware testing) are documented in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew/tree/main/docs)
+* Console ports (Wii, 3DS, Wii U: status, porting notes, hardware testing) are documented in [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew/tree/main/docs)
 * [Examples](examples/): a console chat and a browser page using Trystero 0.27.0 (console examples are in wiistero-homebrew)
 
 ## Games using Wiistero

@@ -465,7 +465,7 @@ support level in its README.
 | `android-arm64-v8a`, `-armeabi-v7a`, `-x86_64`, `-x86` | 2 | `wiistero-mobile` | NDK LTS; instrumentation tests on an emulator. |
 | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim`, `tvos-*`, `visionos-*`, `maccatalyst-*` | 2 | `wiistero-mobile` | Delivered as one xcframework plus per-slice packs. |
 | `wasm32-emscripten` (+ `-st` single-thread) | 2 | wasm repo | Headless-browser tests; for non-JS games only. |
-| `wii-ppc`, `3ds-armv6k` | 2 | `wiistero-homebrew` | Built and released; the Dolphin/Azahar interop run is not yet in CI; hardware by checklist. |
+| `wii-ppc`, `3ds-armv6k`, `wiiu-ppc` | 2 | `wiistero-homebrew` | Built and released; the Dolphin/Azahar/Cemu interop run is not yet in CI; hardware by checklist (the Wii U has not passed it yet). |
 | `vita-armv7`, `psp-mipsel`, `ps3-ppc64` | 3 initially | `wiistero-homebrew` | Planned; vitasdk, PSPSDK and PSL1GHT toolchains. The PSP has no Wi-Fi stack comparable to the others and the PS3's memory model is unusual: expect SPI work (single-thread mode, readiness hooks). |
 | `freebsd-x64`, other POSIX | 3 | core/hosted | Community-maintained. |
 | `switch-*`, `ps5-*`, `xbox-*`, other restricted | External | private repos | [5.5](#55-platforms-whose-code-cannot-be-public-nda-consoles). |
@@ -1273,7 +1273,7 @@ name, not the target ID.
 | `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86` | NDK clang | no default: explicit `git` (e.g. the `wiistero-mobile` repo) |
 | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim`, `tvos-arm64`, `tvos-arm64-sim`, `visionos-arm64`, `maccatalyst-universal` | Xcode | no default: explicit `git` |
 | `wasm32-emscripten` (`-st`, `-mt`), `wasm32-emscripten-<emsdk>` | Emscripten | no default: explicit `git` |
-| `wii-ppc`, `3ds-armv6k` | devkitPPC / devkitARM | `wiistero-homebrew` |
+| `wii-ppc`, `3ds-armv6k`, `wiiu-ppc` | devkitPPC / devkitARM / devkitPPC + WUT | `wiistero-homebrew` |
 | `vita-armv7`, `psp-mipsel`, `ps3-ppc64` (planned) | vitasdk, PSPSDK, PSL1GHT | `wiistero-homebrew` |
 | `switch-aarch64`, `ps5-x64`, `xbox-gdk-x64` (reserved names; implementations private) | vendor SDKs | none: a private `git` URL |
 

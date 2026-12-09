@@ -35,24 +35,24 @@ library, example and hardware test app in the pinned devkitPro container, stages
 creates the GitHub release (a pre-release for `a`/`b`/`rc` stages) with the packs, manifests, checksums and the source archive, and then
 tells wiistero-homebrew (`repository_dispatch`, needs the `DOWNSTREAM_DISPATCH_TOKEN` secret; without it homebrew finds out by polling).
 
-**wiistero-homebrew** (`release.yml`, `core-bump.yml`): the Wii and 3DS are built and released together, automatically:
+**wiistero-homebrew** (`release.yml`, `core-bump.yml`): the Wii, 3DS and Wii U are built and released together, automatically:
 
 1. `core-bump.yml` runs when the core dispatches `core-release` and every six hours (it polls `git ls-remote` on the core, so it works
    without any token on the core's side). When there is a newer core release than `core.lock` names, it pushes a branch that updates
    `core.lock` and `VERSION`.
-2. The same workflow builds both consoles on that branch, once. Only when both builds pass does it open the pull request and merge it
+2. The same workflow builds all three consoles on that branch, once. Only when all builds pass does it open the pull request and merge it
    (this needs the repository setting that lets Actions create pull requests, or a `BUMP_TOKEN` secret). Nothing is released yet.
 3. You publish a GitHub release in wiistero-homebrew whose tag is `v<VERSION>` (pre-release for a/b/rc). `release.yml` runs **only** on that
-   event (or by hand for an existing tag): it checks the tag matches `VERSION` and `core.lock`, builds both targets (`build.yml`), creates the
-   packs with the core's `scripts/make_pack.py` (core tooling at the pinned tag), attests them and attaches the packs for `wii-ppc` and
-   `3ds-armv6k` to your release. It never creates or edits a release. Games reference the repository and tag.
+   event (or by hand for an existing tag): it checks the tag matches `VERSION` and `core.lock`, builds all targets (`build.yml`), creates the
+   packs with the core's `scripts/make_pack.py` (core tooling at the pinned tag), attests them and attaches the packs for `wii-ppc`,
+   `3ds-armv6k` and `wiiu-ppc` to your release. It never creates or edits a release. Games reference the repository and tag.
 4. A platform-only fix is released by setting `VERSION` to `<core version>-p<K>` (for example `0.27.0a4-p1`) and releasing that tag; `core.lock` keeps naming the core tag.
 
 Because the console packs' version equals the core's, a game moves from one release to the next by changing a tag.
 
 ### Console builds are not part of the core's CI
 
-The core's CI builds no console. A core change reaches the Wii and 3DS only through wiistero-homebrew: its `core-bump` workflow builds both consoles once,
+The core's CI builds no console. A core change reaches the Wii, 3DS and Wii U only through wiistero-homebrew: its `core-bump` workflow builds all consoles once,
 on the branch that moves `core.lock` to the new core release, before it opens (and merges) the pull request. To try a core change against a
 console earlier, build wiistero-homebrew locally with `-DWIISTERO_CORE_DIR=<your core checkout>`.
 
