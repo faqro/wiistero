@@ -8,30 +8,6 @@ A game built with Wiistero can share a room with a browser page that uses the un
 other platforms: Windows, Linux, macOS, the Nintendo Wii, 3DS and Wii U, Android and iOS. No game server is required; players find
 each other through public signaling relays and then talk directly over WebRTC data channels.
 
-```cpp
-#include <wiistero/wiistero.hpp>
-using namespace wiistero;
-
-WiisteroConfig config;
-config.appId = "my-game";                     // peers only meet inside the same app ID
-config.strategy = SignalingStrategy::Nostr;
-
-Client client(config);
-client.initialize();                          // never blocks on the network
-auto room = client.joinRoom("my-room");
-
-room->onPeerJoin([](const PeerEvent& e) { /* an authenticated peer is here */ });
-Action state = room->makeAction("state");
-state.onMessage([](const Payload& data, const PeerContext& ctx) { /* ctx.peerId is verified */ });
-
-while (running) {
-    client.update();                          // all callbacks run here, on your thread
-    Json s = Json::object(); s.set("x", 1.5);
-    state.send(s);                            // broadcast; state.sendTo(peerId, ...) to target one peer
-}
-room->leave();
-```
-
 ## Why does this exist?
 
 In November of 2026, I was developing a game on Phaser, and was using Trystero. Initially the scope of the game was just web, but it quickly grew to the point I wanted to publish to more hardware. I developed Wiistero as a native-code alternative to Trystero for non-JavaScript games. This allowed me to port my game (through tedious rewrites) to homebrew consoles like the 3DS and Wii, while maintaining compatibility with the existing Phaser version of my game. Wiistero was built with this interoperability and a minimal footprint in mind.
@@ -50,20 +26,6 @@ Wiistero solves this by making serverless multiplayer widely available for nativ
 * **Built for constrained hardware**: a single-threaded callback model (everything runs inside `update()`), bounded queues and
   explicit resource limits. It runs on the Wii and the 3DS.
 * **Portable**: one C++17 core and a small C Platform SPI. A new platform is a directory of code, not a change to the core.
-
-## Get started
-
-Wiistero is consumed as the CMake target `wiistero::wiistero`. The quickest way is a pre-built pack, so that nothing but your game is compiled:
-
-```cmake
-include(cmake/WiisteroFetch.cmake)            # one file from this repository; copy it into your project
-wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a7)
-target_link_libraries(mygame PRIVATE wiistero::wiistero)
-```
-
-Requirements: CMake 3.21+ and a C++17 compiler. Other ways to get the library (building from source with `FetchContent`, local builds, the
-console, Android and iOS packs) are in [Installation](docs/getting-started/installation.md). Then follow
-[Quick start](docs/getting-started/quick-start.md) and [Build your first game](docs/getting-started/first-game.md).
 
 ## Supported platforms
 
@@ -90,6 +52,45 @@ console, Android and iOS packs) are in [Installation](docs/getting-started/insta
 
 ✅ verified · 🧪 untested · ⚠️ known issues · ❌ not functional/built · 🚧 coming soon · 🔭 potential future support
 
+## Get started
+
+Example:
+```cpp
+#include <wiistero/wiistero.hpp>
+using namespace wiistero;
+
+WiisteroConfig config;
+config.appId = "my-game";                     // peers only meet inside the same app ID
+config.strategy = SignalingStrategy::Nostr;
+
+Client client(config);
+client.initialize();                          // never blocks on the network
+auto room = client.joinRoom("my-room");
+
+room->onPeerJoin([](const PeerEvent& e) { /* an authenticated peer is here */ });
+Action state = room->makeAction("state");
+state.onMessage([](const Payload& data, const PeerContext& ctx) { /* ctx.peerId is verified */ });
+
+while (running) {
+    client.update();                          // all callbacks run here, on your thread
+    Json s = Json::object(); s.set("x", 1.5);
+    state.send(s);                            // broadcast; state.sendTo(peerId, ...) to target one peer
+}
+room->leave();
+```
+
+Wiistero is consumed as the CMake target `wiistero::wiistero`. The quickest way is a pre-built pack, so that nothing but your game is compiled:
+
+```cmake
+include(cmake/WiisteroFetch.cmake)            # one file from this repository; copy it into your project
+wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a7)
+target_link_libraries(mygame PRIVATE wiistero::wiistero)
+```
+
+Requirements: CMake 3.21+ and a C++17 compiler. Other ways to get the library (building from source with `FetchContent`, local builds, the
+console, Android and iOS packs) are in [Installation](docs/getting-started/installation.md). Then follow
+[Quick start](docs/getting-started/quick-start.md) and [Build your first game](docs/getting-started/first-game.md).
+
 ## Documentation
 
 The full documentation starts at **[docs/README.md](docs/README.md)**.
@@ -105,6 +106,10 @@ The full documentation starts at **[docs/README.md](docs/README.md)**.
 ## Games using Wiistero
 
 * **[glimmerdeep-3ds](https://github.com/faqro/glimmerdeep-3ds) / [glimmerdeep-wii](https://github.com/faqro/glimmerdeep-wii)**: a Nintendo 3DS / Wii action roguelike with online co-op and cross-play with its browser version, built on Wiistero.
+
+## Other Repos
+* [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) - platform layers for legacy/homebrew consoles (Wii/3DS/Wii U)
+* [wiistero-mobile](https://github.com/faqro/wiistero-mobile) - mobile platform layers for Wiistero (Android/iOS)
 
 ## License
 
