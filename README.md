@@ -1,3 +1,5 @@
+Credit to [Dan Motzenbecker](https://github.com/dmotz), original author of [Trystero](https://github.com/dmotz/trystero)
+
 # Wiistero
 
 **Real-time peer-to-peer multiplayer for C++ games, wire-compatible with [Trystero](https://github.com/dmotz/trystero) 0.27.0.**
