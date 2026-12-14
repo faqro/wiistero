@@ -28,7 +28,7 @@ This section is for you if you want to bring Wiistero to a new console, an embed
               include/wiistero/spi/platform.h        the Platform SPI (a C struct of function pointers)
         ┌───────────────┬─┴──────────────┬──────────────────────────────────────┐
   platforms/hosted  platforms/uwp   platforms/null    modules in other repositories
-  Windows/macOS/    Windows UWP     no network        (wiistero-homebrew: wii, 3ds, wiiu;
+  Windows/macOS/    Windows UWP     no network        (wiistero-homebrew: wii, 3ds, wiiu, vita;
   Linux (POSIX)                                        wiistero-mobile: android, apple-mobile; any other)
 ```
 
@@ -37,7 +37,7 @@ This section is for you if you want to bring Wiistero to a new console, an embed
 | `hosted` | `platforms/hosted/` in the core | Windows (Winsock), Linux, macOS and other POSIX hosts, any CPU architecture. The default |
 | `uwp` | `platforms/uwp/` in the core | Universal Windows Platform apps (reuses `net_win32.cpp`) |
 | `null` | `platforms/null/` in the core | no network: proves that the core builds and passes its tests with no real platform |
-| `wii`, `3ds`, `wiiu` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) | Nintendo consoles, built and released together |
+| `wii`, `3ds`, `wiiu`, `vita` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) | Nintendo consoles and the PlayStation Vita, built and released together |
 | `android`, `apple-mobile` | [wiistero-mobile](https://github.com/faqro/wiistero-mobile) | Android (NDK) and iOS/tvOS/visionOS (Xcode); both reuse `platforms/hosted/net_posix.cpp` for sockets |
 | anything else | any repository, public or private | this section |
 
@@ -54,7 +54,7 @@ A module implements the SPI:
 The **WebRTC engine** (libdatachannel with libjuice and usrsctp) talks to the operating system directly through POSIX sockets, threads and
 `poll()`. A platform that lacks pieces of POSIX fills the gaps itself with small C shims, link-time `--wrap`s and dependency patches. The console
 ports in [Wii](../platforms/wii.md#implementation-notes-for-platform-developers), [3DS](../platforms/3ds.md#implementation-notes-for-platform-developers) and
-[Wii U](../platforms/wiiu.md#implementation-notes-for-platform-developers) are worked examples of what that takes.
+[Wii U](../platforms/wiiu.md#implementation-notes-for-platform-developers) and [PS Vita](../platforms/vita.md#implementation-notes-for-platform-developers) are worked examples of what that takes.
 
 ## Steps to a working port
 

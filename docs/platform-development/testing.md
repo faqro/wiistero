@@ -90,7 +90,7 @@ wiistero_test::Agent(hooks).run(host, port, caBundle);
 ```
 
 Add `tests/hardware`, `tests/interop` and the core's `src/` to the include path (the kit uses `platform/platform.hpp`). `tests/hardware/desktop_main.cpp` is the smallest example;
-wiistero-homebrew's `tests/hardware/{wii,3ds,wiiu}_main.cpp` and wiistero-mobile's `{android,ios}_main.*` are real ones. The control protocol (text lines over TCP: `SESSION`,
+wiistero-homebrew's `tests/hardware/{wii,3ds,wiiu,vita}_main.cpp` and wiistero-mobile's `{android,ios}_main.*` are real ones. The control protocol (text lines over TCP: `SESSION`,
 `ABORT`, `BENCH`, `PING`, `QUIT` one way; `AGENT`, protocol lines, `SESSION_END`, `BENCH`, `PONG` the other) is documented at the top of `agent.hpp`.
 
 The agent also exists as a desktop build (`wiistero_hwtest_agent`) that CI runs to keep the orchestrator and the agent protocol honest:
@@ -149,7 +149,7 @@ JSON, binary, a 300 KB blob, pings and requests, and ask the device for 200 KB o
 
 ### Emulators
 
-The identical code runs in emulators, which is what development and CI use: Dolphin (Wii), Azahar (3DS), Cemu (Wii U), the Android emulator (an x86_64 AVD) and the iOS simulator. In an
+The identical code runs in emulators, which is what development and CI use: Dolphin (Wii), Azahar (3DS), Cemu (Wii U), Vita3K (PS Vita), the Android emulator (an x86_64 AVD) and the iOS simulator. In an
 emulator `host=127.0.0.1` reaches the orchestrator on the host (the Android emulator is the exception: use the PC's LAN address). Per-platform instructions are on the
 [platform pages](../platforms/README.md). Emulators prove the code, not the device: they cannot show real Wi-Fi behaviour, CPU speed, memory pressure or the real clock.
 

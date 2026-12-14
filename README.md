@@ -5,7 +5,7 @@ Credit to [Dan Motzenbecker](https://github.com/dmotz), original author of [Trys
 **Real-time peer-to-peer multiplayer for C++ games, wire-compatible with [Trystero](https://github.com/dmotz/trystero) 0.27.0.**
 
 A game built with Wiistero can share a room with a browser page that uses the unmodified `trystero` npm package, and with games on
-other platforms: Windows, Linux, macOS, the Nintendo Wii, 3DS and Wii U, Android and iOS. No game server is required; players find
+other platforms: Windows, Linux, macOS, the Nintendo Wii, 3DS and Wii U, the PlayStation Vita, Android and iOS. No game server is required; players find
 each other through public signaling relays and then talk directly over WebRTC data channels.
 
 ## Why does this exist?
@@ -42,7 +42,7 @@ Wiistero solves this by making serverless multiplayer widely available for nativ
 | iOS (`ios-*`) | 🧪 | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) |
 | tvOS (`tvos-*`) | ❌ | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) (written, not built yet) |
 | visionOS (`visionos-*`) | ❌ | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) (written, not built yet) |
-| PS Vita | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| PlayStation Vita (`vita-armv7`) | 🧪 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PS3 | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | PSP | 🚧 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | WASM | 🚧 | faqro/wiistero-platform-wasm (planned) |
@@ -108,7 +108,7 @@ The full documentation starts at **[docs/README.md](docs/README.md)**.
 * **[glimmerdeep-3ds](https://github.com/faqro/glimmerdeep-3ds) / [glimmerdeep-wii](https://github.com/faqro/glimmerdeep-wii) / [glimmerdeep-wiiu](https://github.com/faqro/glimmerdeep-wiiu)**: a Nintendo 3DS / Wii / Wii-U action roguelike with online co-op and cross-play with its browser version, built on Wiistero.
 
 ## Other Repos
-* [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) - platform layers for legacy/homebrew consoles (Wii/3DS/Wii U)
+* [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) - platform layers for legacy/homebrew consoles (Wii/3DS/Wii U/PS Vita)
 * [wiistero-mobile](https://github.com/faqro/wiistero-mobile) - mobile platform layers for Wiistero (Android/iOS)
 
 ## License

@@ -15,7 +15,7 @@ target_link_libraries(mygame PRIVATE wiistero::wiistero)
 | Best for | games, CI | patching Wiistero or changing its build options | developing Wiistero or a platform module |
 
 **Requirements:** CMake 3.21 or newer and a C++17 compiler (GCC, Clang or MSVC), or the platform's own toolchain (devkitPro for the
-Nintendo consoles, the NDK for Android, Xcode for Apple platforms: see [Platforms](../platforms/README.md)).
+Nintendo consoles, VitaSDK for the PS Vita, the NDK for Android, Xcode for Apple platforms: see [Platforms](../platforms/README.md)).
 
 There is **no package registry.** A component (a pack, a platform module) is identified by where its source lives and which tag you want:
 a git URL and a tag. Nothing has to be registered anywhere for a repository to work.
@@ -38,10 +38,10 @@ set(CMAKE_CXX_STANDARD 17)
 
 include(cmake/WiisteroFetch.cmake)
 wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a7)          # desktop targets: github.com/faqro/wiistero
-# wiistero_use_prebuilt(TARGET wii-ppc TAG v0.27.0a7)             # wii-ppc and 3ds-armv6k: github.com/faqro/wiistero-homebrew
+# wiistero_use_prebuilt(TARGET wii-ppc TAG v0.27.0a7)             # wii-ppc, 3ds-armv6k and vita-armv7: github.com/faqro/wiistero-homebrew
 # wiistero_use_prebuilt(TARGET wiiu-ppc GIT https://github.com/faqro/wiistero-homebrew TAG v0.27.0a7)
 # wiistero_use_prebuilt(TARGET android-arm64-v8a GIT https://github.com/faqro/wiistero-mobile TAG v0.27.0a7)
-# wiistero_use_prebuilt(TARGET vita-armv7 GIT https://github.com/someone/wiistero-vita TAG v0.27.0a7)   # any other platform (hypothetical)
+# wiistero_use_prebuilt(TARGET ps3-ppc64 GIT https://github.com/someone/wiistero-ps3 TAG v0.27.0a7)      # any other platform (hypothetical)
 
 add_executable(mygame main.cpp)
 target_link_libraries(mygame PRIVATE wiistero::wiistero)
@@ -133,7 +133,7 @@ version it pins.
 # the toolchain file must be set when configuring your project: -DCMAKE_TOOLCHAIN_FILE=<wiistero-homebrew>/toolchains/WiiToolchain.cmake
 include(FetchContent)
 FetchContent_Declare(wiistero GIT_REPOSITORY https://github.com/faqro/wiistero-homebrew.git GIT_TAG v0.27.0a7)
-FetchContent_MakeAvailable(wiistero)         # builds Wii, 3DS or Wii U depending on the toolchain; links as wiistero::wiistero
+FetchContent_MakeAvailable(wiistero)         # builds Wii, 3DS, Wii U or Vita depending on the toolchain; links as wiistero::wiistero
 ```
 
 ### A platform from another repository

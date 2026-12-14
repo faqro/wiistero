@@ -15,10 +15,11 @@ browser running Trystero can share a room.
 | [Nintendo Wii](wii.md) | `wii-ppc` | `wii` | [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) | ✅ |
 | [Nintendo 3DS](3ds.md) | `3ds-armv6k` | `3ds` | wiistero-homebrew | ✅ |
 | [Nintendo Wii U](wiiu.md) | `wiiu-ppc` | `wiiu` | wiistero-homebrew | 🧪 |
+| [PlayStation Vita](vita.md) | `vita-armv7` | `vita` | wiistero-homebrew | 🧪 |
 | [Android](android.md) | `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86` | `android` | [wiistero-mobile](https://github.com/faqro/wiistero-mobile) | 🧪 |
 | [iOS](ios.md) | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim` | `apple-mobile` | wiistero-mobile | 🧪 |
 | [tvOS, visionOS](ios.md#tvos-and-visionos) | `tvos-*`, `visionos-*` | `apple-mobile` | wiistero-mobile | ❌ |
-| PS Vita, PS3, PSP | | planned | wiistero-homebrew | 🚧 |
+| PS3, PSP | | planned | wiistero-homebrew | 🚧 |
 | WebAssembly | | planned | a separate repository | 🚧 |
 | Switch, PlayStation 4/5, Xbox | | none; can be private | | 🔭 |
 
@@ -37,6 +38,7 @@ rooms, public `wss://` relays) and, for hardware, the [release gate](../platform
 | Wii | interop scenarios in the Dolphin emulator **and the real-hardware gate** (release `v0.27.0a5`) |
 | 3DS | interop scenarios in the Azahar emulator **and the real-hardware gate** (release `v0.27.0a5`) |
 | Wii U | interop scenarios in the Cemu emulator; the hardware gate is open |
+| PS Vita | interop scenarios in the Vita3K emulator, including password rooms and public `wss://` relays; the hardware gate is open |
 | Android | interop scenarios in an API 34 emulator, including public `wss://` relays against the system trust store; no physical device yet |
 | iOS | builds in CI; not yet run on a simulator or a device |
 
@@ -47,7 +49,7 @@ You pick the pack for your target ID and link `wiistero::wiistero`; you do not c
 and [Packs](../reference/packs.md).
 
 The console and mobile platforms are built and released by their own repositories, at the same version tag as the core release they were built
-against: [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (Wii, 3DS, Wii U) and
+against: [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) (Wii, 3DS, Wii U, PS Vita) and
 [wiistero-mobile](https://github.com/faqro/wiistero-mobile) (Android, iOS). Those repositories hold only code, build files and a short README; this
 documentation is the manual for all of them.
 
@@ -55,6 +57,7 @@ documentation is the manual for all of them.
 wiistero_use_prebuilt(TARGET windows-x64 TAG v0.27.0a7)                                               # core repository
 wiistero_use_prebuilt(TARGET wii-ppc TAG v0.27.0a7)                                                   # wiistero-homebrew
 wiistero_use_prebuilt(TARGET wiiu-ppc GIT https://github.com/faqro/wiistero-homebrew TAG v0.27.0a7)
+wiistero_use_prebuilt(TARGET vita-armv7 TAG v0.27.0a7)                                                # wiistero-homebrew
 wiistero_use_prebuilt(TARGET android-arm64-v8a GIT https://github.com/faqro/wiistero-mobile TAG v0.27.0a7)
 ```
 
@@ -66,8 +69,8 @@ The API, the protocol and the `update()` model are identical everywhere. What ch
 | --- | --- | --- | --- |
 | Trust store for `wss://` | the system's | **none**: supply a CA bundle (`tls.caBundlePem`) | Android: the system's. iOS: an embedded bundle |
 | Wall clock | UTC | often **local time** without a time zone: corrected automatically from relays | UTC |
-| Entropy | OS | Wii and Wii U: weak; call `addEntropy()`. 3DS: hardware RNG | OS |
-| Where to save the identity | any path | the SD card (`sd:/`, `sdmc:/`, `fs:/vol/external01/`) | the app's private files folder |
+| Entropy | OS | Wii and Wii U: weak; call `addEntropy()`. 3DS and Vita: hardware RNG | OS |
+| Where to save the identity | any path | the SD card (`sd:/`, `sdmc:/`, `fs:/vol/external01/`, `ux0:/`) | the app's private files folder |
 | Memory | plentiful | tight: set `limits` ([Tuning](../guides/tuning.md)) | moderate |
 | IP versions | IPv4 and IPv6 | **IPv4 only** | system |
 | App lifecycle | simple | simple | the OS suspends the app and closes sockets: leave the room in the background and rejoin |
