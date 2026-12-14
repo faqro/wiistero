@@ -105,7 +105,7 @@ The full documentation starts at **[docs/README.md](docs/README.md)**.
 
 ## Games using Wiistero
 
-* **[glimmerdeep-3ds](https://github.com/faqro/glimmerdeep-3ds) / [glimmerdeep-wii](https://github.com/faqro/glimmerdeep-wii)**: a Nintendo 3DS / Wii action roguelike with online co-op and cross-play with its browser version, built on Wiistero.
+* **[glimmerdeep-3ds](https://github.com/faqro/glimmerdeep-3ds) / [glimmerdeep-wii](https://github.com/faqro/glimmerdeep-wii) / [glimmerdeep-wiiu](https://github.com/faqro/glimmerdeep-wiiu)**: a Nintendo 3DS / Wii / Wii-U action roguelike with online co-op and cross-play with its browser version, built on Wiistero.
 
 ## Other Repos
 * [wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) - platform layers for legacy/homebrew consoles (Wii/3DS/Wii U)
