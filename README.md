@@ -37,7 +37,7 @@ Wiistero solves this by making serverless multiplayer widely available for nativ
 | macOS (`hosted`) | 🧪 | core |
 | Nintendo Wii (`wii-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Nintendo 3DS (`3ds-armv6k`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
-| Nintendo Wii U (`wiiu-ppc`) | 🧪 | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
+| Nintendo Wii U (`wiiu-ppc`) | ✅ | [faqro/wiistero-homebrew](https://github.com/faqro/wiistero-homebrew) |
 | Android (`android-*`) | 🧪 | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) |
 | iOS (`ios-*`) | 🧪 | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) |
 | tvOS (`tvos-*`) | ❌ | [faqro/wiistero-mobile](https://github.com/faqro/wiistero-mobile) (written, not built yet) |
