@@ -1,6 +1,4 @@
-Credit to [Dan Motzenbecker](https://github.com/dmotz), original author of [Trystero](https://github.com/dmotz/trystero)
-
-# Wiistero
+# 🕹️🚀🎮 Wiistero
 
 **Real-time peer-to-peer multiplayer for C++ games, wire-compatible with [Trystero](https://github.com/dmotz/trystero) 0.27.0.**
 
@@ -116,3 +114,6 @@ The full documentation starts at **[docs/README.md](docs/README.md)**.
 Wiistero is MIT-licensed ([LICENSE](LICENSE)). Trystero is MIT (© Dan Motzenbecker); Wiistero is an independent implementation of its
 wire protocol and contains no Trystero source code. Dependencies fetched at build time: mbedTLS (Apache-2.0), libdatachannel (MPL-2.0)
 with libjuice (MPL-2.0), usrsctp (BSD) and plog (MIT).
+
+
+Credit to [Dan Motzenbecker](https://github.com/dmotz), original author of [Trystero](https://github.com/dmotz/trystero)
