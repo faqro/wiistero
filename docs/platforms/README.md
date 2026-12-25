@@ -16,6 +16,7 @@ browser running Trystero can share a room.
 | [Nintendo 3DS](3ds.md) | `3ds-armv6k` | `3ds` | wiistero-homebrew | ✅ |
 | [Nintendo Wii U](wiiu.md) | `wiiu-ppc` | `wiiu` | wiistero-homebrew | 🧪 |
 | [PlayStation Vita](vita.md) | `vita-armv7` | `vita` | wiistero-homebrew | 🧪 |
+| [Nintendo DS / DS Lite](nds.md) | none | `nds` | wiistero-homebrew | ⚗️ |
 | [Android](android.md) | `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86` | `android` | [wiistero-mobile](https://github.com/faqro/wiistero-mobile) | 🧪 |
 | [iOS](ios.md) | `ios-arm64`, `ios-arm64-sim`, `ios-x64-sim` | `apple-mobile` | wiistero-mobile | 🧪 |
 | [tvOS, visionOS](ios.md#tvos-and-visionos) | `tvos-*`, `visionos-*` | `apple-mobile` | wiistero-mobile | ❌ |
@@ -24,7 +25,7 @@ browser running Trystero can share a room.
 | Switch, PlayStation 4/5, Xbox | | none; can be private | | 🔭 |
 
 ✅ verified on real hardware or in the platform's CI · 🧪 builds; verified in an emulator or desktop CI but **not yet on real hardware** ·
-❌ written but not built or run yet · 🚧 coming soon · 🔭 potential future support.
+❌ written but not built or run yet · 🚧 coming soon · 🔭 potential future support · ⚗️ experimental: builds locally, but is not built or tested by CI.
 
 What "verified" means: the platform's build runs the same interoperability scenarios as the desktop against unmodified Trystero 0.27.0
 (discovery, handshake, text/JSON/binary echo, 300 KB and 200 KB chunked transfers, request/response, ping, disconnect detection, password
@@ -39,6 +40,7 @@ rooms, public `wss://` relays) and, for hardware, the [release gate](../platform
 | 3DS | interop scenarios in the Azahar emulator **and the real-hardware gate** (release `v0.27.0a5`) |
 | Wii U | interop scenarios in the Cemu emulator; the hardware gate is open |
 | PS Vita | interop scenarios in the Vita3K emulator, including password rooms and public `wss://` relays; the hardware gate is open |
+| Nintendo DS | builds with the full WebRTC stack; DS ↔ Windows Arena demo verified in melonDS 1.1 (Direct Mode) over public Nostr relays; not yet verified on real DS hardware, and not built by CI |
 | Android | interop scenarios in an API 34 emulator, including public `wss://` relays against the system trust store; no physical device yet |
 | iOS | builds in CI; not yet run on a simulator or a device |
 

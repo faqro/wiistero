@@ -1,4 +1,6 @@
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -74,6 +76,269 @@ TEST(http_response_parser_handles_all_body_framings) {
         HttpResponseParser q;
         CHECK(!feedAll(q, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n", 100));
     }
+    {
+        // HEAD responses carry Content-Length but no body.
+        HttpResponseParser p;
+        p.setHeadRequest(true);
+        CHECK(feedAll(p, "HTTP/1.1 200 OK\r\nContent-Length: 12345\r\nX-Test: yes\r\n\r\n", 8));
+        CHECK(p.headDone() && p.complete() && p.body().empty() && p.head().header("x-test") == "yes");
+    }
+    {
+        // Response body cap rejects oversized Content-Length, chunked, and close-delimited bodies.
+        HttpResponseParser p;
+        p.setMaxBodyBytes(4);
+        CHECK(!feedAll(p, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n12345", 100));
+        CHECK(p.failed() && p.bodyTooLarge());
+
+        HttpResponseParser q;
+        q.setMaxBodyBytes(4);
+        CHECK(!feedAll(q, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 100));
+        CHECK(q.failed() && q.bodyTooLarge());
+
+        HttpResponseParser r;
+        r.setMaxBodyBytes(4);
+        CHECK(!feedAll(r, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n12345", 100));
+        CHECK(r.failed() && r.bodyTooLarge());
+    }
+}
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+using test_sock_t = SOCKET;
+static constexpr test_sock_t kBadSock = INVALID_SOCKET;
+static void testCloseSock(test_sock_t s) { closesocket(s); }
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+using test_sock_t = int;
+static constexpr test_sock_t kBadSock = -1;
+static void testCloseSock(test_sock_t s) { close(s); }
+#endif
+
+TEST(http_api_minimal_client_loopback) {
+    WiisteroConfig cfg;
+    cfg.appId = "unit-http";
+    cfg.persistentIdentity = false;
+    Client client(cfg);
+    CHECK(client.initialize());
+
+    // Bind an ephemeral loopback HTTP/1.1 test server.
+    test_sock_t srv = socket(AF_INET, SOCK_STREAM, 0);
+    CHECK(srv != kBadSock);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;
+    CHECK(bind(srv, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0);
+    socklen_t alen = sizeof addr;
+    CHECK(getsockname(srv, reinterpret_cast<sockaddr*>(&addr), &alen) == 0);
+    const int port = ntohs(addr.sin_port);
+    CHECK(listen(srv, 8) == 0);
+
+    std::atomic<bool> stop{false};
+    std::mutex srvMutex;
+    std::vector<std::string> seenRequests;
+    std::thread serverThread([&] {
+        while (!stop.load()) {
+            fd_set rfds;
+            FD_ZERO(&rfds);
+            FD_SET(srv, &rfds);
+            timeval tv{0, 50000};
+            if (select(static_cast<int>(srv) + 1, &rfds, nullptr, nullptr, &tv) <= 0) continue;
+            test_sock_t c = accept(srv, nullptr, nullptr);
+            if (c == kBadSock) continue;
+            std::string raw;
+            char buf[2048];
+            for (;;) {
+                int n = static_cast<int>(recv(c, buf, sizeof buf, 0));
+                if (n <= 0) break;
+                raw.append(buf, static_cast<size_t>(n));
+                size_t hdrEnd = raw.find("\r\n\r\n");
+                if (hdrEnd != std::string::npos) {
+                    size_t clPos = raw.find("Content-Length: ");
+                    size_t wantBody = 0;
+                    if (clPos != std::string::npos && clPos < hdrEnd)
+                        wantBody = static_cast<size_t>(std::strtoul(raw.c_str() + clPos + 16, nullptr, 10));
+                    if (raw.size() >= hdrEnd + 4 + wantBody) break;
+                }
+            }
+            {
+                std::lock_guard<std::mutex> lock(srvMutex);
+                seenRequests.push_back(raw);
+            }
+            std::string resp;
+            if (raw.compare(0, 11, "GET /hello ") == 0) {
+                resp = "HTTP/1.1 200 OK\r\nX-Custom: ok-val\r\nContent-Length: 5\r\n\r\nworld";
+            } else if (raw.compare(0, 10, "POST /echo") == 0) {
+                size_t bodyPos = raw.find("\r\n\r\n");
+                std::string body = bodyPos == std::string::npos ? "" : raw.substr(bodyPos + 4);
+                resp = "HTTP/1.1 201 Created\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+            } else if (raw.compare(0, 11, "HEAD /check") == 0) {
+                resp = "HTTP/1.1 200 OK\r\nContent-Length: 99999\r\nX-Head: yes\r\n\r\n";
+            } else if (raw.compare(0, 11, "POST /redir") == 0) {
+                resp = "HTTP/1.1 303 See Other\r\nLocation: /hello\r\nContent-Length: 0\r\n\r\n";
+            } else if (raw.compare(0, 10, "GET /redir") == 0) {
+                resp = "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:" + std::to_string(port) +
+                       "/hello\r\nContent-Length: 0\r\n\r\n";
+            } else if (raw.compare(0, 9, "GET /big ") == 0) {
+                resp = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n" + std::string(100, 'x');
+            } else if (raw.compare(0, 10, "GET /slow ") == 0) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi";
+            } else {
+                resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+            }
+            send(c, resp.data(), static_cast<int>(resp.size()), 0);
+            testCloseSock(c);
+        }
+    });
+
+    auto waitFor = [&](std::atomic<bool>& flag) {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!flag.load() && std::chrono::steady_clock::now() < deadline) {
+            client.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        client.update();
+    };
+
+    const std::string base = "http://127.0.0.1:" + std::to_string(port);
+
+    // 1. GET with custom request header and case-insensitive response header lookup.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/hello";
+        req.headers["X-Game"] = "arena";
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && got.ok && got.status == 200 && got.body == "world");
+        CHECK(got.header("X-Custom") == "ok-val");
+        CHECK(got.header("x-custom") == "ok-val");
+    }
+
+    // 2. POST defaults Content-Type to application/json and sends body.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/echo";
+        req.method = "POST";
+        req.body = "{\"turn\":true}";
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && got.ok && got.status == 201 && got.body == "{\"turn\":true}");
+    }
+
+    // 3. HEAD completes immediately despite Content-Length.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/check";
+        req.method = "HEAD";
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && got.ok && got.status == 200 && got.body.empty());
+        CHECK(got.header("x-head") == "yes");
+    }
+
+    // 4. 303 redirect converts POST to GET; maxRedirects = 0 returns 302 directly.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/redir";
+        req.method = "POST";
+        req.body = "{}";
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && got.ok && got.status == 200 && got.body == "world");
+
+        std::atomic<bool> done2{false};
+        HttpResponse got2;
+        HttpRequest req2;
+        req2.url = base + "/redir";
+        req2.maxRedirects = 0;
+        httpRequest(client, req2, [&](const HttpResponse& r) {
+            got2 = r;
+            done2 = true;
+        });
+        waitFor(done2);
+        CHECK(done2.load() && got2.ok && got2.status == 302);
+    }
+
+    // 5. maxBodyBytes rejects oversized responses.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/big";
+        req.maxBodyBytes = 16;
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && !got.ok && got.error.find("maxBodyBytes") != std::string::npos);
+    }
+
+    // 6. Invalid header value (CRLF injection) and bad URL fail cleanly.
+    {
+        std::atomic<bool> done{false};
+        HttpResponse got;
+        HttpRequest req;
+        req.url = base + "/hello";
+        req.headers["X-Bad"] = "a\r\nX-Injected: 1";
+        httpRequest(client, req, [&](const HttpResponse& r) {
+            got = r;
+            done = true;
+        });
+        waitFor(done);
+        CHECK(done.load() && !got.ok);
+    }
+
+    // 7. Cancel suppresses callback.
+    {
+        std::atomic<bool> called{false};
+        auto cancel = httpGet(client, base + "/slow", [&](const HttpResponse&) { called = true; });
+        cancel();
+        std::this_thread::sleep_for(std::chrono::milliseconds(220));
+        client.update();
+        CHECK(!called.load());
+    }
+
+    // Verify custom header arrived on the first request.
+    {
+        std::lock_guard<std::mutex> lock(srvMutex);
+        CHECK(!seenRequests.empty() && seenRequests[0].find("X-Game: arena\r\n") != std::string::npos);
+    }
+
+    stop = true;
+    serverThread.join();
+    testCloseSock(srv);
+    client.shutdown();
+
+    // Calling after shutdown invokes callback synchronously with ok == false.
+    bool syncFailed = false;
+    httpGet(client, base + "/hello", [&](const HttpResponse& r) { syncFailed = !r.ok; });
+    CHECK(syncFailed);
 }
 
 // ---------------------------------------------------------------------------- custom strategy

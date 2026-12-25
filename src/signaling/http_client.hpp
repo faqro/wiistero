@@ -42,7 +42,11 @@ struct HttpHead {
 class HttpResponseParser {
 public:
     void reset();
-    /// Returns false on a malformed response.
+    /// When true, the response is treated as having no body (e.g. a HEAD request).
+    void setHeadRequest(bool head) { expectNoBody_ = head; }
+    /// Rejects responses whose decoded body exceeds `maxBytes` (0 = unlimited).
+    void setMaxBodyBytes(size_t maxBytes) { maxBodyBytes_ = maxBytes; }
+    /// Returns false on a malformed response (or when maxBodyBytes is exceeded).
     bool feed(const uint8_t* data, size_t len);
     /// The peer closed the connection: completes a close-delimited body.
     void eof();
@@ -50,6 +54,7 @@ public:
     bool headDone() const { return headDone_; }
     bool complete() const { return state_ == State::Done; }
     bool failed() const { return state_ == State::Failed; }
+    bool bodyTooLarge() const { return bodyTooLarge_; }
     /// True once any byte was received for this response.
     bool receivedAnything() const { return received_; }
     const HttpHead& head() const { return head_; }
@@ -67,6 +72,9 @@ private:
     bool headDone_ = false;
     bool received_ = false;
     bool connectionClose_ = false;
+    bool expectNoBody_ = false;
+    bool bodyTooLarge_ = false;
+    size_t maxBodyBytes_ = 0;
     uint64_t remaining_ = 0;
 };
 

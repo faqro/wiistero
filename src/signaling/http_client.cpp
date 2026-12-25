@@ -112,6 +112,7 @@ void HttpResponseParser::reset() {
     headDone_ = false;
     received_ = false;
     connectionClose_ = false;
+    bodyTooLarge_ = false;
     remaining_ = 0;
 }
 
@@ -163,7 +164,7 @@ bool HttpResponseParser::feed(const uint8_t* d, size_t n) {
             int st = head_.status;
             if (st >= 100 && st < 200 && st != 101) continue; // informational: the real response follows
             headDone_ = true;
-            if (st == 204 || st == 304) {
+            if (expectNoBody_ || st == 204 || st == 304) {
                 state_ = State::Done;
                 return true;
             }
@@ -171,6 +172,11 @@ bool HttpResponseParser::feed(const uint8_t* d, size_t n) {
                 state_ = State::ChunkSize;
             } else if (!head_.header("content-length").empty()) {
                 remaining_ = std::strtoull(head_.header("content-length").c_str(), nullptr, 10);
+                if (maxBodyBytes_ > 0 && remaining_ > maxBodyBytes_) {
+                    bodyTooLarge_ = true;
+                    state_ = State::Failed;
+                    return false;
+                }
                 state_ = remaining_ ? State::Length : State::Done;
                 if (state_ == State::Done) return true;
             } else {
@@ -180,6 +186,11 @@ bool HttpResponseParser::feed(const uint8_t* d, size_t n) {
         }
         case State::Length: {
             size_t take = static_cast<size_t>(std::min<uint64_t>(remaining_, buf_.size()));
+            if (maxBodyBytes_ > 0 && take > maxBodyBytes_ - body_.size()) {
+                bodyTooLarge_ = true;
+                state_ = State::Failed;
+                return false;
+            }
             body_.append(buf_, 0, take);
             buf_.erase(0, take);
             remaining_ -= take;
@@ -187,6 +198,11 @@ bool HttpResponseParser::feed(const uint8_t* d, size_t n) {
             return true;
         }
         case State::Close:
+            if (maxBodyBytes_ > 0 && buf_.size() > maxBodyBytes_ - body_.size()) {
+                bodyTooLarge_ = true;
+                state_ = State::Failed;
+                return false;
+            }
             body_ += buf_;
             buf_.clear();
             return true;
@@ -213,6 +229,11 @@ bool HttpResponseParser::feed(const uint8_t* d, size_t n) {
             if (size == 0) {
                 state_ = State::Trailer;
             } else {
+                if (maxBodyBytes_ > 0 && size > maxBodyBytes_ - body_.size()) {
+                    bodyTooLarge_ = true;
+                    state_ = State::Failed;
+                    return false;
+                }
                 remaining_ = size;
                 state_ = State::ChunkData;
             }

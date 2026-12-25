@@ -105,6 +105,7 @@ namespace {
 // 32-bit: some target CPUs have no 64-bit atomics. Offsets are far smaller than 68 years.
 std::atomic<int32_t> gClockOffset{0};
 std::atomic<bool> gClockPinned{false};
+std::atomic<bool> gClockLearned{false};
 
 // Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm).
 int64_t daysFromCivil(int64_t y, unsigned m, unsigned d) {
@@ -129,6 +130,7 @@ int64_t clockOffset() { return gClockOffset.load(); }
 void setClockOffset(int64_t seconds, bool pinned) {
     gClockOffset = static_cast<int32_t>(std::max<int64_t>(INT32_MIN, std::min<int64_t>(INT32_MAX, seconds)));
     gClockPinned = pinned;
+    gClockLearned = false;
 }
 
 bool learnClockFromServer(int64_t serverUnixSeconds) {
@@ -136,10 +138,17 @@ bool learnClockFromServer(int64_t serverUnixSeconds) {
     if (serverUnixSeconds < 1700000000 || serverUnixSeconds > 4102444800) return false;
     int64_t offset = serverUnixSeconds - systemUnixSeconds();
     if (offset > INT32_MAX || offset < INT32_MIN) return false;
-    // The Date header has 1 s resolution and arrives after the network round trip: ignore jitter.
+    // The Date header has 1 s resolution and is read after the network round trip, and on a slow CPU (a console busy with
+    // several TLS handshakes) after seconds of queueing: a sample can only be too small, never too large. After the first
+    // sample, keep the largest offset seen and ignore jitter.
     int64_t current = gClockOffset.load();
-    if (offset - current > -2 && offset - current < 2) return false;
+    if (gClockLearned.load() && offset - current < 2) return false;
+    if (!gClockLearned.load() && offset - current > -2 && offset - current < 2) {
+        gClockLearned = true;
+        return false;
+    }
     gClockOffset = static_cast<int32_t>(offset);
+    gClockLearned = true;
     return true;
 }
 

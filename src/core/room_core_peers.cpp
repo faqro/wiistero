@@ -11,7 +11,12 @@ namespace wiistero {
 namespace detail {
 
 namespace {
-constexpr uint64_t kHandshakeTimeoutMs = 10000;
+// How long a peer may take to complete the identity handshake after its data channel opens. The handshake signs and verifies
+// with ECDSA, which takes a slow console (the Nintendo DS) many seconds, and the *other* side is the one that times out.
+#ifndef WIISTERO_PEER_HANDSHAKE_TIMEOUT_MS
+#define WIISTERO_PEER_HANDSHAKE_TIMEOUT_MS 30000
+#endif
+constexpr uint64_t kHandshakeTimeoutMs = WIISTERO_PEER_HANDSHAKE_TIMEOUT_MS;
 constexpr uint64_t kLeaveFlushMs = 50;
 constexpr int kMaxConcurrentRequestsPerPeer = 64;
 } // namespace

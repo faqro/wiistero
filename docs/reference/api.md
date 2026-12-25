@@ -20,6 +20,7 @@ on the calling thread. Call the API from that thread. The one exception is `Acti
 | `types.hpp` | [`Payload`](#payload), [`Status`](#status), [`CancelToken`](#canceltoken), [context and event structs](#events-and-contexts) |
 | `json.hpp` | [`Json`](#json) |
 | `config.hpp` | [`WiisteroConfig`](configuration.md) and its parts, [default lists](#default-lists) |
+| `http.hpp` | [minimal HTTP/HTTPS helper](#http-minimal) (`httpRequest`, `httpGet`) |
 | `identity.hpp` | [`UserIdentity`](#useridentity) |
 | `clock.hpp`, `entropy.hpp`, `log.hpp` | [clock](#clock), [entropy](#entropy), [logging](#logging) |
 | `transports/*.hpp` | [custom signaling](#custom-signaling-topictransport) and the strategy tags |
@@ -261,6 +262,40 @@ void setClockOffset(int64_t seconds);  // pins the correction and stops relay-ba
 
 Use `unixTime()` instead of `time()` where it matters. Some consoles store local time without a time zone, so their system clock is hours
 off UTC; by default Wiistero learns the correction from the HTTP `Date` header of its relay connections (`config.clock.syncFromRelays`).
+
+## HTTP (minimal)
+
+An explicitly minimal HTTP/1.1 (+ TLS) helper built on the same socket/mbedTLS stack as the signaling clients. Intended for small control
+calls from games—fetching TURN credentials, querying a signaling/lobby server, or connectivity checks—especially on consoles without a
+general-purpose HTTP library. It does **not** implement cookies, compression, HTTP/2, multipart uploads, or streaming bodies.
+
+```cpp
+wiistero::HttpRequest req;
+req.url = "https://example.com/turn-credentials";
+req.headers["Authorization"] = "Bearer " + token;
+auto cancel = wiistero::httpRequest(client, req, [](const wiistero::HttpResponse& res) {
+    if (res.ok && res.status == 200) {
+        // parse res.body with wiistero::Json
+    }
+});
+
+// Simple GET convenience wrapper:
+wiistero::httpGet(client, "http://gstatic.com/", [](const wiistero::HttpResponse& res) { ... });
+```
+
+| Field / Function | Notes |
+| --- | --- |
+| `HttpRequest::url`, `method` | `http://` or `https://` URL; default method `"GET"` (`HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, … supported) |
+| `HttpRequest::headers`, `body` | extra request headers (CR/LF rejected); `Content-Type` defaults to `application/json` when a body is sent |
+| `HttpRequest::timeoutMs` | total deadline across redirects (default `20000` ms) |
+| `HttpRequest::maxBodyBytes` | decoded response body cap (default `1 MiB`) |
+| `HttpRequest::maxRedirects` | `3xx` redirects to follow (default `3`; `0` disables); strips `Authorization`/`Cookie` on cross-origin redirects; `303` and `301`/`302` on `POST` become `GET` |
+| `HttpRequest::hasTlsOverride`, `tls` | defaults to `client.config().tls`; set `hasTlsOverride = true` to override per request |
+| `HttpResponse::ok`, `status`, `headers`, `body`, `error` | `ok` is `true` for any complete HTTP response (including `4xx`/`5xx`); `header(name)` performs case-insensitive lookup |
+| `httpRequest(client, req, onDone)` | runs on the client's worker thread and invokes `onDone` inside `Client::update()`. Returns an `HttpCancel` handle |
+
+If `client` is not initialized, `onDone` is invoked synchronously with `ok == false`. On consoles without a system trust store, supply
+`tls.caBundlePem` (or explicitly set `tls.verifyPeer = false`) just as for relay connections.
 
 ## Entropy
 

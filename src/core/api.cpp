@@ -15,6 +15,12 @@
 
 namespace wiistero {
 
+namespace detail {
+std::shared_ptr<HttpCallbackQueue> makeHttpCallbackQueue();
+void drainHttpCallbacks(const std::shared_ptr<HttpCallbackQueue>& q);
+void clearHttpCallbacks(const std::shared_ptr<HttpCallbackQueue>& q);
+} // namespace detail
+
 namespace {
 bool readFile(const std::string& path, std::string& out) {
     std::ifstream f(path, std::ios::binary);
@@ -98,6 +104,7 @@ bool Client::initialize() {
     }
     user_ = user;
 
+    httpQueue_ = detail::makeHttpCallbackQueue();
     engine_ = std::make_shared<detail::Engine>(config_.useWorkerThread);
     engine_->start();
     initialized_ = true;
@@ -133,6 +140,7 @@ void Client::update() {
     if (!initialized_) return;
     wiistero_thread::reapFinished(); // frees finished helper threads (a no-op unless the platform joins detached threads)
     if (!engine_->hasWorker()) engine_->runOnce(0);
+    detail::drainHttpCallbacks(httpQueue_);
     std::vector<Room*> rooms;
     {
         std::lock_guard<std::mutex> l(roomsMutex_);
@@ -151,6 +159,8 @@ void Client::shutdown() {
     for (Room* r : rooms) r->leave();
     engine_->stop();
     engine_.reset();
+    detail::clearHttpCallbacks(httpQueue_);
+    httpQueue_.reset();
     initialized_ = false;
     platform::networkShutdown();
 }

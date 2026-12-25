@@ -64,6 +64,8 @@ TEST(http_date_parsing_and_clock_learning) {
     CHECK(std::llabs(util::clockOffset() - 5 * 3600) <= 1);
     CHECK(std::llabs(util::unixSeconds() - server) <= 1);
     CHECK(!util::learnClockFromServer(server + 1)); // 1 s of jitter is ignored
+    CHECK(!util::learnClockFromServer(server - 10)); // a late (stale) sample can only be too small: ignored
+    CHECK(util::learnClockFromServer(server + 10)); // a larger sample is closer to the truth: kept
     CHECK(!util::learnClockFromServer(1000));       // implausible dates are rejected
     util::setClockOffset(123, true);                // an explicit offset pins the correction
     CHECK(!util::learnClockFromServer(util::systemUnixSeconds() + 9999));

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "wiistero/config.hpp"
+#include "wiistero/http.hpp"
 #include "wiistero/identity.hpp"
 #include "wiistero/room.hpp"
 
@@ -14,6 +15,7 @@ namespace wiistero {
 
 namespace detail {
 class Engine;
+struct HttpCallbackQueue;
 }
 
 /// Owns the networking worker, identity and configuration shared by rooms.
@@ -72,8 +74,10 @@ public:
 
 private:
     friend class Room;
+    friend HttpCancel httpRequest(Client& client, HttpRequest req, HttpCallback onDone);
     WiisteroConfig config_;
     std::shared_ptr<detail::Engine> engine_;
+    std::shared_ptr<detail::HttpCallbackQueue> httpQueue_;
     std::shared_ptr<UserIdentity> user_;
     std::mutex roomsMutex_;
     std::vector<Room*> rooms_;

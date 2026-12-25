@@ -6,6 +6,7 @@
 #include "wiistero/clock.hpp"
 #include "wiistero/config.hpp"
 #include "wiistero/entropy.hpp"
+#include "wiistero/http.hpp"
 #include "wiistero/identity.hpp"
 #include "wiistero/json.hpp"
 #include "wiistero/log.hpp"

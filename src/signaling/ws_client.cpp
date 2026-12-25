@@ -21,7 +21,11 @@ namespace signaling {
 namespace {
 
 constexpr size_t kMaxInboundMessage = 1024 * 1024;
-constexpr uint32_t kHandshakeTimeoutMs = 15000;
+// Slow platforms (the Nintendo DS needs many seconds per TLS handshake) raise it at build time.
+#ifndef WIISTERO_WS_HANDSHAKE_TIMEOUT_MS
+#define WIISTERO_WS_HANDSHAKE_TIMEOUT_MS 15000
+#endif
+constexpr uint32_t kHandshakeTimeoutMs = WIISTERO_WS_HANDSHAKE_TIMEOUT_MS;
 
 std::string stdBase64(const uint8_t* d, size_t n) {
     static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
