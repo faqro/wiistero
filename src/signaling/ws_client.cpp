@@ -21,7 +21,7 @@ namespace signaling {
 namespace {
 
 constexpr size_t kMaxInboundMessage = 1024 * 1024;
-// Slow platforms (the Nintendo DS needs many seconds per TLS handshake) raise it at build time.
+// Slow platforms (which need many seconds per TLS handshake) raise it at build time.
 #ifndef WIISTERO_WS_HANDSHAKE_TIMEOUT_MS
 #define WIISTERO_WS_HANDSHAKE_TIMEOUT_MS 15000
 #endif

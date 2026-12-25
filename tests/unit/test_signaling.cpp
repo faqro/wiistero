@@ -1,6 +1,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -102,99 +103,147 @@ TEST(http_response_parser_handles_all_body_framings) {
     }
 }
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-using test_sock_t = SOCKET;
-static constexpr test_sock_t kBadSock = INVALID_SOCKET;
-static void testCloseSock(test_sock_t s) { closesocket(s); }
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-using test_sock_t = int;
-static constexpr test_sock_t kBadSock = -1;
-static void testCloseSock(test_sock_t s) { close(s); }
-#endif
+#include "wiistero/spi/platform.h"
+
+namespace {
+
+struct FakeHttpConn {
+    std::string host;
+    uint16_t port = 0;
+    std::string req;
+    std::string resp;
+    size_t respPos = 0;
+    bool responded = false;
+    bool delayResp = false;
+    std::chrono::steady_clock::time_point readyAt;
+};
+
+struct FakeHttpPlatform {
+    std::mutex mutex;
+    std::map<intptr_t, FakeHttpConn> conns;
+    intptr_t nextSock = 1;
+    std::vector<std::string> seenRequests;
+    std::vector<std::string> seenHosts;
+
+    static FakeHttpPlatform& instance() {
+        static FakeHttpPlatform p;
+        return p;
+    }
+
+    static std::string buildResponse(const FakeHttpConn& c) {
+        const std::string& raw = c.req;
+        if (raw.compare(0, 11, "GET /hello ") == 0) {
+            return "HTTP/1.1 200 OK\r\nX-Custom: ok-val\r\nContent-Length: 5\r\n\r\nworld";
+        }
+        if (raw.compare(0, 10, "POST /echo") == 0) {
+            size_t bodyPos = raw.find("\r\n\r\n");
+            std::string body = bodyPos == std::string::npos ? "" : raw.substr(bodyPos + 4);
+            return "HTTP/1.1 201 Created\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+        }
+        if (raw.compare(0, 11, "HEAD /check") == 0) {
+            return "HTTP/1.1 200 OK\r\nContent-Length: 99999\r\nX-Head: yes\r\n\r\n";
+        }
+        if (raw.compare(0, 11, "POST /redir") == 0) {
+            return "HTTP/1.1 303 See Other\r\nLocation: /hello\r\nContent-Length: 0\r\n\r\n";
+        }
+        if (raw.compare(0, 10, "GET /redir") == 0) {
+            return "HTTP/1.1 302 Found\r\nLocation: http://other.example/hello\r\nContent-Length: 0\r\n\r\n";
+        }
+        if (raw.compare(0, 9, "GET /big ") == 0) {
+            return "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n" + std::string(100, 'x');
+        }
+        if (raw.compare(0, 10, "GET /slow ") == 0) {
+            return "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi";
+        }
+        return "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+    }
+
+    static int netInit() { return 1; }
+    static void netShutdown() {}
+    static int tcpConnect(const char* host, uint16_t port, uint32_t, intptr_t* sock, char*, size_t) {
+        auto& self = instance();
+        std::lock_guard<std::mutex> lock(self.mutex);
+        intptr_t id = self.nextSock++;
+        FakeHttpConn c;
+        c.host = host ? host : "";
+        c.port = port;
+        self.conns.emplace(id, std::move(c));
+        *sock = id;
+        return 1;
+    }
+    static int sockSend(intptr_t sock, const uint8_t* data, size_t len) {
+        auto& self = instance();
+        std::lock_guard<std::mutex> lock(self.mutex);
+        auto it = self.conns.find(sock);
+        if (it == self.conns.end()) return WSP_SOCK_ERROR;
+        auto& c = it->second;
+        c.req.append(reinterpret_cast<const char*>(data), len);
+        size_t hdrEnd = c.req.find("\r\n\r\n");
+        if (!c.responded && hdrEnd != std::string::npos) {
+            size_t clPos = c.req.find("Content-Length: ");
+            size_t wantBody = 0;
+            if (clPos != std::string::npos && clPos < hdrEnd)
+                wantBody = static_cast<size_t>(std::strtoul(c.req.c_str() + clPos + 16, nullptr, 10));
+            if (c.req.size() >= hdrEnd + 4 + wantBody) {
+                self.seenRequests.push_back(c.req);
+                self.seenHosts.push_back(c.host);
+                c.resp = buildResponse(c);
+                c.responded = true;
+                if (c.req.compare(0, 10, "GET /slow ") == 0) {
+                    c.delayResp = true;
+                    c.readyAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
+                }
+            }
+        }
+        return static_cast<int>(len);
+    }
+    static int sockRecv(intptr_t sock, uint8_t* buf, size_t cap) {
+        auto& self = instance();
+        std::lock_guard<std::mutex> lock(self.mutex);
+        auto it = self.conns.find(sock);
+        if (it == self.conns.end()) return WSP_SOCK_ERROR;
+        auto& c = it->second;
+        if (!c.responded) return WSP_WOULD_BLOCK;
+        if (c.delayResp && std::chrono::steady_clock::now() < c.readyAt) return WSP_WOULD_BLOCK;
+        if (c.respPos >= c.resp.size()) return 0;
+        size_t n = std::min(cap, c.resp.size() - c.respPos);
+        std::memcpy(buf, c.resp.data() + c.respPos, n);
+        c.respPos += n;
+        return static_cast<int>(n);
+    }
+    static void sockClose(intptr_t sock) {
+        auto& self = instance();
+        std::lock_guard<std::mutex> lock(self.mutex);
+        self.conns.erase(sock);
+    }
+    static void sleepMs(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
+    struct ScopedInstall {
+        ScopedInstall() {
+            auto& self = instance();
+            std::lock_guard<std::mutex> lock(self.mutex);
+            self.conns.clear();
+            self.seenRequests.clear();
+            self.seenHosts.clear();
+            static const wsp_platform table = {
+                sizeof(wsp_platform), WSP_SPI_VERSION, 0, "fake-http", netInit, netShutdown, tcpConnect, sockSend,
+                sockRecv,             sockClose,       nullptr, sleepMs, nullptr,
+            };
+            wsp_platform_register(&table);
+        }
+        ~ScopedInstall() { wsp_platform_register(nullptr); }
+    };
+};
+
+} // namespace
 
 TEST(http_api_minimal_client_loopback) {
+    FakeHttpPlatform::ScopedInstall fakePlatform;
     WiisteroConfig cfg;
     cfg.appId = "unit-http";
     cfg.persistentIdentity = false;
     Client client(cfg);
     CHECK(client.initialize());
-
-    // Bind an ephemeral loopback HTTP/1.1 test server.
-    test_sock_t srv = socket(AF_INET, SOCK_STREAM, 0);
-    CHECK(srv != kBadSock);
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = 0;
-    CHECK(bind(srv, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0);
-    socklen_t alen = sizeof addr;
-    CHECK(getsockname(srv, reinterpret_cast<sockaddr*>(&addr), &alen) == 0);
-    const int port = ntohs(addr.sin_port);
-    CHECK(listen(srv, 8) == 0);
-
-    std::atomic<bool> stop{false};
-    std::mutex srvMutex;
-    std::vector<std::string> seenRequests;
-    std::thread serverThread([&] {
-        while (!stop.load()) {
-            fd_set rfds;
-            FD_ZERO(&rfds);
-            FD_SET(srv, &rfds);
-            timeval tv{0, 50000};
-            if (select(static_cast<int>(srv) + 1, &rfds, nullptr, nullptr, &tv) <= 0) continue;
-            test_sock_t c = accept(srv, nullptr, nullptr);
-            if (c == kBadSock) continue;
-            std::string raw;
-            char buf[2048];
-            for (;;) {
-                int n = static_cast<int>(recv(c, buf, sizeof buf, 0));
-                if (n <= 0) break;
-                raw.append(buf, static_cast<size_t>(n));
-                size_t hdrEnd = raw.find("\r\n\r\n");
-                if (hdrEnd != std::string::npos) {
-                    size_t clPos = raw.find("Content-Length: ");
-                    size_t wantBody = 0;
-                    if (clPos != std::string::npos && clPos < hdrEnd)
-                        wantBody = static_cast<size_t>(std::strtoul(raw.c_str() + clPos + 16, nullptr, 10));
-                    if (raw.size() >= hdrEnd + 4 + wantBody) break;
-                }
-            }
-            {
-                std::lock_guard<std::mutex> lock(srvMutex);
-                seenRequests.push_back(raw);
-            }
-            std::string resp;
-            if (raw.compare(0, 11, "GET /hello ") == 0) {
-                resp = "HTTP/1.1 200 OK\r\nX-Custom: ok-val\r\nContent-Length: 5\r\n\r\nworld";
-            } else if (raw.compare(0, 10, "POST /echo") == 0) {
-                size_t bodyPos = raw.find("\r\n\r\n");
-                std::string body = bodyPos == std::string::npos ? "" : raw.substr(bodyPos + 4);
-                resp = "HTTP/1.1 201 Created\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
-            } else if (raw.compare(0, 11, "HEAD /check") == 0) {
-                resp = "HTTP/1.1 200 OK\r\nContent-Length: 99999\r\nX-Head: yes\r\n\r\n";
-            } else if (raw.compare(0, 11, "POST /redir") == 0) {
-                resp = "HTTP/1.1 303 See Other\r\nLocation: /hello\r\nContent-Length: 0\r\n\r\n";
-            } else if (raw.compare(0, 10, "GET /redir") == 0) {
-                resp = "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:" + std::to_string(port) +
-                       "/hello\r\nContent-Length: 0\r\n\r\n";
-            } else if (raw.compare(0, 9, "GET /big ") == 0) {
-                resp = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n" + std::string(100, 'x');
-            } else if (raw.compare(0, 10, "GET /slow ") == 0) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi";
-            } else {
-                resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
-            }
-            send(c, resp.data(), static_cast<int>(resp.size()), 0);
-            testCloseSock(c);
-        }
-    });
 
     auto waitFor = [&](std::atomic<bool>& flag) {
         auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
@@ -205,7 +254,7 @@ TEST(http_api_minimal_client_loopback) {
         client.update();
     };
 
-    const std::string base = "http://127.0.0.1:" + std::to_string(port);
+    const std::string base = "http://origin.example";
 
     // 1. GET with custom request header and case-insensitive response header lookup.
     {
@@ -256,7 +305,7 @@ TEST(http_api_minimal_client_loopback) {
         CHECK(got.header("x-head") == "yes");
     }
 
-    // 4. 303 redirect converts POST to GET; maxRedirects = 0 returns 302 directly.
+    // 4. 303 redirect converts POST to GET; cross-origin 302 strips Authorization; maxRedirects = 0 returns 302.
     {
         std::atomic<bool> done{false};
         HttpResponse got;
@@ -270,6 +319,18 @@ TEST(http_api_minimal_client_loopback) {
         });
         waitFor(done);
         CHECK(done.load() && got.ok && got.status == 200 && got.body == "world");
+
+        std::atomic<bool> doneCross{false};
+        HttpResponse gotCross;
+        HttpRequest reqCross;
+        reqCross.url = base + "/redir";
+        reqCross.headers["Authorization"] = "Bearer secret";
+        httpRequest(client, reqCross, [&](const HttpResponse& r) {
+            gotCross = r;
+            doneCross = true;
+        });
+        waitFor(doneCross);
+        CHECK(doneCross.load() && gotCross.ok && gotCross.status == 200 && gotCross.body == "world");
 
         std::atomic<bool> done2{false};
         HttpResponse got2;
@@ -299,7 +360,7 @@ TEST(http_api_minimal_client_loopback) {
         CHECK(done.load() && !got.ok && got.error.find("maxBodyBytes") != std::string::npos);
     }
 
-    // 6. Invalid header value (CRLF injection) and bad URL fail cleanly.
+    // 6. Invalid header value (CRLF injection) fails cleanly.
     {
         std::atomic<bool> done{false};
         HttpResponse got;
@@ -324,15 +385,20 @@ TEST(http_api_minimal_client_loopback) {
         CHECK(!called.load());
     }
 
-    // Verify custom header arrived on the first request.
+    // Verify custom header arrived and cross-origin redirect stripped Authorization.
     {
-        std::lock_guard<std::mutex> lock(srvMutex);
-        CHECK(!seenRequests.empty() && seenRequests[0].find("X-Game: arena\r\n") != std::string::npos);
+        auto& fp = FakeHttpPlatform::instance();
+        std::lock_guard<std::mutex> lock(fp.mutex);
+        CHECK(!fp.seenRequests.empty() && fp.seenRequests[0].find("X-Game: arena\r\n") != std::string::npos);
+        bool sawCrossOriginNoAuth = false;
+        for (size_t i = 0; i < fp.seenHosts.size(); i++) {
+            if (fp.seenHosts[i] == "other.example") {
+                sawCrossOriginNoAuth = fp.seenRequests[i].find("Authorization:") == std::string::npos;
+            }
+        }
+        CHECK(sawCrossOriginNoAuth);
     }
 
-    stop = true;
-    serverThread.join();
-    testCloseSock(srv);
     client.shutdown();
 
     // Calling after shutdown invokes callback synchronously with ok == false.

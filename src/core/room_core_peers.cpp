@@ -12,7 +12,7 @@ namespace detail {
 
 namespace {
 // How long a peer may take to complete the identity handshake after its data channel opens. The handshake signs and verifies
-// with ECDSA, which takes a slow console (the Nintendo DS) many seconds, and the *other* side is the one that times out.
+// with ECDSA, which takes a slow console many seconds, and the *other* side is the one that times out.
 #ifndef WIISTERO_PEER_HANDSHAKE_TIMEOUT_MS
 #define WIISTERO_PEER_HANDSHAKE_TIMEOUT_MS 30000
 #endif

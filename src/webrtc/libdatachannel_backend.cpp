@@ -115,7 +115,7 @@ public:
                                 default: WLOG_DEBUG("[rtc] %s", message.c_str()); break;
                                 }
                             });
-            // Small platforms (the Nintendo DS) shrink libdatachannel's footprint at build time:
+            // Constrained platforms shrink libdatachannel's footprint at build time:
             // -DWIISTERO_RTC_SCTP_BUFFER_BYTES=<bytes> sets the SCTP send and receive buffers (default: libdatachannel's own).
 #ifdef WIISTERO_RTC_SCTP_BUFFER_BYTES
             rtc::SctpSettings sctp;

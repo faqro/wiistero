@@ -15,7 +15,7 @@ namespace detail {
 namespace {
 constexpr uint64_t kOfferTtlMs = 57333;
 // How long a connection attempt may take after the offer/answer exchange before it is abandoned (Trystero uses 23.333 s;
-// this is a local timer, not part of the wire format). Slow consoles (the Nintendo DS needs well over 20 s for the DTLS
+// this is a local timer, not part of the wire format). Slow consoles (which can need well over 20 s for the DTLS
 // handshake) need longer, and the peer that waits for them is often a fast one, so the default is generous.
 #ifndef WIISTERO_CONNECT_TTL_MS
 #define WIISTERO_CONNECT_TTL_MS 60000
