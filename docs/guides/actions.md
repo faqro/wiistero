@@ -79,6 +79,13 @@ unordered mode.
 file.onReceive([](const ReceiveContext& ctx) { return ctx.byteLength <= 256 * 1024; });
 ```
 
+* `setPayloadFilter(filter)`: sees each received payload's bytes before they are decoded and drops it by returning `false`. Slow
+  devices use it to skip stale or irrelevant JSON without parsing it. Like the gate, it runs on the network thread.
+
+```cpp
+state.setPayloadFilter([](const std::string&, const uint8_t*, size_t length) { return length < 4096; });
+```
+
 ## Large payloads
 
 You do not need to chunk anything yourself. A payload that fits one data-channel message (about 16 KiB) is sent as is; a larger one is

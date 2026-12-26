@@ -180,6 +180,7 @@ struct ActionCore {
     std::vector<std::pair<uint64_t, Action::RawHandler>> rawHandlers;
     std::vector<std::pair<uint64_t, Action::ProgressHandler>> progressHandlers;
     Action::ReceiveGate gate;
+    Action::PayloadFilter filter;
     uint64_t nextId = 1;
     bool hasListeners() {
         std::lock_guard<std::mutex> l(mutex);

@@ -38,6 +38,9 @@ public:
     /// thread; keep it short and thread-safe.
     using ReceiveGate = std::function<bool(const ReceiveContext&)>;
     using ProgressHandler = std::function<void(double progress, const PeerContext&)>;
+    /// Sees a received payload's bytes (text/JSON as UTF-8) before it is decoded; return false to drop it. Runs on the
+    /// network thread; keep it short and thread-safe.
+    using PayloadFilter = std::function<bool(const std::string& peerId, const uint8_t* data, size_t length)>;
 
     Action() = default;
     bool valid() const { return static_cast<bool>(core_); }
@@ -62,6 +65,8 @@ public:
     Unsubscribe onBytes(RawHandler handler);
     void onReceive(ReceiveGate gate);
     Unsubscribe onReceiveProgress(ProgressHandler handler);
+    /// Lets slow devices discard messages they do not need without paying for JSON parsing. An empty filter removes it.
+    void setPayloadFilter(PayloadFilter filter);
 
 private:
     friend class Room;

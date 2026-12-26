@@ -183,6 +183,25 @@ TEST(wire_prelistener_buffering_and_gate) {
     CHECK_EQ(got.size(), size_t(3));
 }
 
+TEST(wire_payload_filter_drops_before_decoding) {
+    Pair p;
+    p.a->registerAction("msg");
+    auto* rb = p.b->registerAction("msg");
+    std::vector<std::string> got;
+    rb->receiver = [&](const std::string&, Payload&& pl, std::optional<Json>&&) { got.push_back(pl.text); };
+    rb->payloadFilter = [](const std::string&, const uint8_t* data, size_t len) { return len > 0 && data[0] == 'k'; };
+    p.b->registrationChanged("msg");
+    for (const char* text : {"drop", "keep"}) {
+        protocol::WireSend s;
+        s.type = "msg";
+        s.data = Payload::fromText(text);
+        p.a->send(std::move(s));
+    }
+    p.run(5);
+    CHECK_EQ(got.size(), size_t(1));
+    CHECK_EQ(got[0], std::string("keep"));
+}
+
 TEST(wire_bulk_rejected_by_gate_and_limits) {
     Pair p(1000);
     p.a->registerAction("big");

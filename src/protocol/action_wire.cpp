@@ -276,6 +276,7 @@ struct ActionWire::Impl {
     }
 
     void deliver(WireRegistration& reg, const WireMessage& msg, const uint8_t* data, size_t len) {
+        if (reg.payloadFilter && !reg.payloadFilter(msg.peerId, data, len)) return;
         Payload p;
         if (!decodePayload(data, len, msg.format, p)) {
             failPeer(msg.peerId, "invalid action payload");

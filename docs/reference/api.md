@@ -101,6 +101,7 @@ invalid. Names are 1 to 32 UTF-8 bytes and must not start with `@_`.
 | `Unsubscribe onBytes(RawHandler)` | `void(const std::string& peerId, const uint8_t* data, size_t length)`: the payload's bytes as sent |
 | `void onReceive(ReceiveGate)` | `bool(const ReceiveContext&)`: return `false` to reject an incoming transfer. **Runs on the network thread**: keep it short and thread-safe |
 | `Unsubscribe onReceiveProgress(ProgressHandler)` | `void(double progress, const PeerContext&)` for an incoming chunked transfer |
+| `void setPayloadFilter(PayloadFilter)` | `bool(const std::string& peerId, const uint8_t* data, size_t length)`: sees a received payload before it is decoded; return `false` to drop it. **Runs on the network thread** |
 
 ### SendOptions
 

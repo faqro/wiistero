@@ -581,6 +581,7 @@ void RoomCore::installRegistration(const std::shared_ptr<ActionCore>& core) {
     {
         std::lock_guard<std::mutex> l(core->mutex);
         hasGate = static_cast<bool>(core->gate);
+        reg->payloadFilter = core->filter;
     }
     if (hasGate) {
         reg->receiveGate = [weak, core](const WireMessageAlias& m) {

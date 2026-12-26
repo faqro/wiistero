@@ -56,6 +56,8 @@ struct WireRegistration {
     std::function<void(const std::string& peerId, Payload&& payload, std::optional<Json>&& metadata)> receiver;
     /// Return false to refuse a message before its payload is accepted.
     std::function<bool(const WireMessage&)> receiveGate;
+    /// Return false to drop a received payload before it is decoded.
+    std::function<bool(const std::string& peerId, const uint8_t* data, size_t len)> payloadFilter;
     /// Called when an incoming message is rejected locally (size limit, gate, timeout, cancel).
     std::function<void(const std::string& peerId, const std::optional<Json>& metadata, const std::string& reason)>
         onReject;

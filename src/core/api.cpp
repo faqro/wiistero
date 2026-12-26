@@ -514,6 +514,15 @@ void Action::onReceive(ReceiveGate gate) {
     refreshAction(core_);
 }
 
+void Action::setPayloadFilter(PayloadFilter filter) {
+    if (!core_) return;
+    {
+        std::lock_guard<std::mutex> l(core_->mutex);
+        core_->filter = std::move(filter);
+    }
+    refreshAction(core_);
+}
+
 Unsubscribe Action::onReceiveProgress(ProgressHandler handler) {
     if (!core_) return [] {};
     uint64_t id;
