@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace wiistero {
 
@@ -28,6 +29,32 @@ void appendUtf8(std::string& out, uint32_t cp) {
     }
 }
 
+// 10^0 .. 10^15, all exact as doubles
+constexpr double kPow10[] = {1e0, 1e1, 1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+                             1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
+
+// Appends m / 10^frac ("-12.05"), without printf: it is slow, above all on consoles without an FPU.
+void appendDecimal(std::string& out, bool negative, uint64_t m, int frac) {
+    char buf[32];
+    char* const end = buf + sizeof buf;
+    char* p = end;
+    int digits = 0;
+    do {
+        // most values fit in 32 bits, where division is far cheaper on 32-bit CPUs
+        if (m <= UINT32_MAX) {
+            uint32_t s = static_cast<uint32_t>(m);
+            *--p = static_cast<char>('0' + s % 10);
+            m = s / 10;
+        } else {
+            *--p = static_cast<char>('0' + m % 10);
+            m /= 10;
+        }
+        if (++digits == frac) *--p = '.';
+    } while (m != 0 || digits < frac + 1);
+    if (negative) *--p = '-';
+    out.append(p, static_cast<size_t>(end - p));
+}
+
 void formatNumber(double v, std::string& out) {
     if (!std::isfinite(v)) {
         out += "null"; // JSON.stringify(NaN/Infinity)
@@ -37,15 +64,30 @@ void formatNumber(double v, std::string& out) {
         out += "0";
         return;
     }
-    if (std::floor(v) == v && std::fabs(v) < 1e21) {
+    const double a = std::fabs(v);
+    if (a < 9e15 && std::floor(v) == v) {
+        appendDecimal(out, v < 0, static_cast<uint64_t>(a), 0);
+        return;
+    }
+    if (std::floor(v) == v && a < 1e21) {
         char buf[40];
-        if (std::fabs(v) < 9.2e18) {
+        if (a < 9.2e18) {
             std::snprintf(buf, sizeof buf, "%lld", static_cast<long long>(v));
         } else {
             std::snprintf(buf, sizeof buf, "%.0f", v);
         }
         out += buf;
         return;
+    }
+    // Fast path for values with a few decimals (the fewest that round-trip is JavaScript's shortest form).
+    if (a >= 1e-4 && a < 1e9) {
+        for (int frac = 1; frac <= 6; frac++) {
+            const double m = std::floor(a * kPow10[frac] + 0.5);
+            if (m / kPow10[frac] == a) {
+                appendDecimal(out, v < 0, static_cast<uint64_t>(m), frac);
+                return;
+            }
+        }
     }
     // Shortest representation that round-trips, in JavaScript notation.
     char buf[40];
@@ -82,12 +124,24 @@ void formatNumber(double v, std::string& out) {
     if (neg) out.push_back('-');
     out += res;
 }
+} // namespace
 
-struct Parser {
+struct JsonParser {
     std::string_view s;
     size_t i = 0;
     int maxDepth;
     std::string err;
+    // Children of the objects and arrays being parsed: each finished one moves its own into a vector of exactly that
+    // size, so parsed values neither regrow while parsing nor keep spare capacity.
+    std::vector<Json::Member> members;
+    std::vector<Json> items;
+
+    template <class T>
+    static void moveTail(std::vector<T>& scratch, size_t first, std::vector<T>& out) {
+        const auto from = scratch.begin() + static_cast<std::ptrdiff_t>(first);
+        out.assign(std::make_move_iterator(from), std::make_move_iterator(scratch.end()));
+        scratch.erase(from, scratch.end());
+    }
 
     bool fail(const char* m) {
         if (err.empty()) err = m;
@@ -114,17 +168,24 @@ struct Parser {
         if (i >= s.size() || s[i] != '"') return fail("expected string");
         i++;
         while (i < s.size()) {
-            unsigned char c = static_cast<unsigned char>(s[i]);
+            // copy the run up to the next quote, escape or control character in one go
+            size_t run = i;
+            while (run < s.size()) {
+                const unsigned char c = static_cast<unsigned char>(s[run]);
+                if (c == '"' || c == '\\' || c < 0x20) break;
+                run++;
+            }
+            if (run > i) {
+                out.append(s.data() + i, run - i);
+                i = run;
+                continue;
+            }
+            const char c = s[i];
             if (c == '"') {
                 i++;
                 return true;
             }
-            if (c < 0x20) return fail("control character in string");
-            if (c != '\\') {
-                out.push_back(static_cast<char>(c));
-                i++;
-                continue;
-            }
+            if (c != '\\') return fail("control character in string");
             i++;
             if (i >= s.size()) return fail("bad escape");
             char e = s[i++];
@@ -165,6 +226,7 @@ struct Parser {
         }
         return fail("unterminated string");
     }
+    // `out` must be freshly constructed (null); it is filled in place.
     bool value(Json& out, int depth) {
         if (depth > maxDepth) return fail("nesting too deep");
         ws();
@@ -172,12 +234,14 @@ struct Parser {
         char c = s[i];
         if (c == '{') {
             i++;
-            out = Json::object();
+            out.type_ = Json::Type::Object;
             ws();
             if (i < s.size() && s[i] == '}') {
                 i++;
                 return true;
             }
+            const size_t first = members.size(); // of this object, on the scratch stack
+            members.reserve(16);
             for (;;) {
                 ws();
                 std::string key;
@@ -187,7 +251,13 @@ struct Parser {
                 i++;
                 Json v;
                 if (!value(v, depth + 1)) return false;
-                out.set(std::move(key), std::move(v));
+                size_t at = first;
+                while (at < members.size() && members[at].first != key) at++;
+                if (at < members.size()) {
+                    members[at].second = std::move(v); // duplicate key: the last one wins, as in JSON.parse
+                } else {
+                    members.emplace_back(std::move(key), std::move(v));
+                }
                 ws();
                 if (i >= s.size()) return fail("unexpected end");
                 if (s[i] == ',') {
@@ -196,6 +266,7 @@ struct Parser {
                 }
                 if (s[i] == '}') {
                     i++;
+                    moveTail(members, first, out.members_);
                     return true;
                 }
                 return fail("expected ',' or '}'");
@@ -203,16 +274,18 @@ struct Parser {
         }
         if (c == '[') {
             i++;
-            out = Json::array();
+            out.type_ = Json::Type::Array;
             ws();
             if (i < s.size() && s[i] == ']') {
                 i++;
                 return true;
             }
+            const size_t first = items.size();
+            items.reserve(16);
             for (;;) {
                 Json v;
                 if (!value(v, depth + 1)) return false;
-                out.push(std::move(v));
+                items.push_back(std::move(v));
                 ws();
                 if (i >= s.size()) return fail("unexpected end");
                 if (s[i] == ',') {
@@ -221,65 +294,90 @@ struct Parser {
                 }
                 if (s[i] == ']') {
                     i++;
+                    moveTail(items, first, out.items_);
                     return true;
                 }
                 return fail("expected ',' or ']'");
             }
         }
         if (c == '"') {
-            std::string v;
-            if (!str(v)) return false;
-            out = Json(std::move(v));
-            return true;
+            out.type_ = Json::Type::String;
+            return str(out.str_);
         }
         if (s.compare(i, 4, "true") == 0) {
             i += 4;
-            out = Json(true);
+            out.type_ = Json::Type::Bool;
+            out.bool_ = true;
             return true;
         }
         if (s.compare(i, 5, "false") == 0) {
             i += 5;
-            out = Json(false);
+            out.type_ = Json::Type::Bool;
             return true;
         }
         if (s.compare(i, 4, "null") == 0) {
             i += 4;
-            out = Json();
             return true;
         }
-        if (c == '-' || (c >= '0' && c <= '9')) {
-            size_t start = i;
-            if (s[i] == '-') i++;
-            if (i >= s.size() || !(s[i] >= '0' && s[i] <= '9')) return fail("bad number");
-            if (s[i] == '0') {
-                i++;
-            } else {
-                while (i < s.size() && s[i] >= '0' && s[i] <= '9') i++;
-            }
-            if (i < s.size() && s[i] == '.') {
-                i++;
-                if (i >= s.size() || !(s[i] >= '0' && s[i] <= '9')) return fail("bad number");
-                while (i < s.size() && s[i] >= '0' && s[i] <= '9') i++;
-            }
-            if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
-                i++;
-                if (i < s.size() && (s[i] == '+' || s[i] == '-')) i++;
-                if (i >= s.size() || !(s[i] >= '0' && s[i] <= '9')) return fail("bad number");
-                while (i < s.size() && s[i] >= '0' && s[i] <= '9') i++;
-            }
-            std::string num(s.substr(start, i - start));
-            out = Json(std::strtod(num.c_str(), nullptr));
-            return true;
-        }
+        if (c == '-' || (c >= '0' && c <= '9')) return number(out);
         return fail("unexpected character");
     }
+    bool digit() const { return i < s.size() && s[i] >= '0' && s[i] <= '9'; }
+    bool number(Json& out) {
+        const size_t start = i;
+        const bool negative = s[i] == '-';
+        if (negative) i++;
+        if (!digit()) return fail("bad number");
+        // Up to 15 significant digits are exact in a double, so m / 10^frac is correctly rounded: no strtod needed
+        uint64_t m = 0;
+        int digits = 0, frac = 0;
+        auto take = [&] {
+            if (digits < 16) m = m * 10 + static_cast<unsigned>(s[i] - '0');
+            if (m != 0) digits++;
+            i++;
+        };
+        if (s[i] == '0') {
+            i++;
+        } else {
+            while (digit()) take();
+        }
+        if (i < s.size() && s[i] == '.') {
+            i++;
+            if (!digit()) return fail("bad number");
+            while (digit()) {
+                take();
+                frac++;
+            }
+        }
+        bool exact = digits <= 15 && frac <= 15;
+        if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+            exact = false;
+            i++;
+            if (i < s.size() && (s[i] == '+' || s[i] == '-')) i++;
+            if (!digit()) return fail("bad number");
+            while (digit()) i++;
+        }
+        if (exact) {
+            double v = m <= INT32_MAX ? static_cast<double>(static_cast<int32_t>(m)) : static_cast<double>(m);
+            if (frac) v /= kPow10[frac];
+            out = Json(negative ? -v : v);
+        } else {
+            const std::string num(s.substr(start, i - start));
+            out = Json(std::strtod(num.c_str(), nullptr));
+        }
+        return true;
+    }
 };
-} // namespace
 
 void jsonEscapeString(std::string_view s, std::string& out) {
     static const char* hex = "0123456789abcdef";
     out.push_back('"');
-    for (unsigned char c : s) {
+    size_t done = 0; // s[0, done) has been appended
+    for (size_t i = 0; i < s.size(); i++) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c >= 0x20 && c != '"' && c != '\\') continue;
+        out.append(s.data() + done, i - done);
+        done = i + 1;
         switch (c) {
         case '"': out += "\\\""; break;
         case '\\': out += "\\\\"; break;
@@ -289,15 +387,12 @@ void jsonEscapeString(std::string_view s, std::string& out) {
         case '\r': out += "\\r"; break;
         case '\t': out += "\\t"; break;
         default:
-            if (c < 0x20) {
-                out += "\\u00";
-                out.push_back(hex[c >> 4]);
-                out.push_back(hex[c & 15]);
-            } else {
-                out.push_back(static_cast<char>(c));
-            }
+            out += "\\u00";
+            out.push_back(hex[c >> 4]);
+            out.push_back(hex[c & 15]);
         }
     }
+    out.append(s.data() + done, s.size() - done);
     out.push_back('"');
 }
 
@@ -391,7 +486,7 @@ std::string Json::dump() const {
 }
 
 bool Json::parse(std::string_view text, Json& out, std::string* error, int maxDepth) {
-    Parser p{text, 0, maxDepth, {}};
+    JsonParser p{text, 0, maxDepth, {}, {}, {}};
     Json v;
     if (!p.value(v, 0)) {
         if (error) *error = p.err;

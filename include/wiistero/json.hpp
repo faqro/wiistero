@@ -73,6 +73,7 @@ public:
     bool operator!=(const Json& other) const { return !(*this == other); }
 
 private:
+    friend struct JsonParser; // builds values in place
     Type type_ = Type::Null;
     bool bool_ = false;
     double num_ = 0;

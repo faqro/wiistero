@@ -15,6 +15,8 @@ void setLogHandler(LogHandler handler);
 void setLogLevel(LogLevel level);
 
 namespace detail {
+/// Whether a message at `level` would be delivered.
+bool logs(LogLevel level);
 void logf(LogLevel level, const char* fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 2, 3)))

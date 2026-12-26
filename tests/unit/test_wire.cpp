@@ -37,6 +37,16 @@ TEST(json_parse) {
     CHECK(!Json::parse(deep, j));
 }
 
+TEST(json_numbers_like_js) {
+    Json j;
+    const std::string nums = "[0,-7,153,-12.05,0.1,0.30000000000000004,33.333333333333336,123456.789,1e-7,1e+21,9007199254740992,2.5e-3]";
+    CHECK(Json::parse(nums, j));
+    CHECK_EQ(j.dump(), std::string("[0,-7,153,-12.05,0.1,0.30000000000000004,33.333333333333336,123456.789,1e-7,1e+21,"
+                                   "9007199254740992,0.0025]"));
+    CHECK(Json::parse("{\"a\":1,\"a\":{\"b\":2}}", j)); // duplicate keys: the last wins
+    CHECK_EQ(j.dump(), std::string("{\"a\":{\"b\":2}}"));
+}
+
 TEST(base64url_canonical) {
     Bytes b;
     CHECK(util::fromBase64Url("AQID", b));

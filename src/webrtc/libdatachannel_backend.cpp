@@ -102,19 +102,23 @@ PcState mapIceState(rtc::PeerConnection::IceState s) {
 class DataChannelConnection : public RtcConnection {
 public:
     explicit DataChannelConnection(const RtcSettings& settings) : dtlsRole_(settings.dtlsRole) {
-        // Route libdatachannel/libjuice diagnostics (ICE gathering, DTLS, SCTP) into Wiistero's logger.
-        static std::once_flag loggerOnce;
-        std::call_once(loggerOnce, [&settings] {
-            rtc::InitLogger(settings.verboseLogging ? rtc::LogLevel::Verbose : rtc::LogLevel::Debug,
-                            [](rtc::LogLevel level, std::string message) {
-                                switch (level) {
-                                case rtc::LogLevel::Fatal:
-                                case rtc::LogLevel::Error: WLOG_ERROR("[rtc] %s", message.c_str()); break;
-                                case rtc::LogLevel::Warning: WLOG_WARN("[rtc] %s", message.c_str()); break;
-                                case rtc::LogLevel::Info: WLOG_INFO("[rtc] %s", message.c_str()); break;
-                                default: WLOG_DEBUG("[rtc] %s", message.c_str()); break;
-                                }
-                            });
+        // Route libdatachannel/libjuice diagnostics (ICE gathering, DTLS, SCTP) into Wiistero's logger. libdatachannel only
+        // formats messages Wiistero would deliver: at Debug it formats several lines per packet, which slow CPUs feel.
+        const rtc::LogLevel rtcLevel = settings.verboseLogging                 ? rtc::LogLevel::Verbose
+                                       : detail::logs(LogLevel::Debug) ? rtc::LogLevel::Debug
+                                       : detail::logs(LogLevel::Info)  ? rtc::LogLevel::Info
+                                                                       : rtc::LogLevel::Warning;
+        rtc::InitLogger(rtcLevel, [](rtc::LogLevel level, std::string message) {
+            switch (level) {
+            case rtc::LogLevel::Fatal:
+            case rtc::LogLevel::Error: WLOG_ERROR("[rtc] %s", message.c_str()); break;
+            case rtc::LogLevel::Warning: WLOG_WARN("[rtc] %s", message.c_str()); break;
+            case rtc::LogLevel::Info: WLOG_INFO("[rtc] %s", message.c_str()); break;
+            default: WLOG_DEBUG("[rtc] %s", message.c_str()); break;
+            }
+        });
+        static std::once_flag sctpOnce;
+        std::call_once(sctpOnce, [] {
             // Constrained platforms shrink libdatachannel's footprint at build time:
             // -DWIISTERO_RTC_SCTP_BUFFER_BYTES=<bytes> sets the SCTP send and receive buffers (default: libdatachannel's own).
 #ifdef WIISTERO_RTC_SCTP_BUFFER_BYTES

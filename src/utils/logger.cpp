@@ -26,8 +26,10 @@ void setLogHandler(LogHandler handler) {
 void setLogLevel(LogLevel level) { gLevel = static_cast<int>(level); }
 
 namespace detail {
+bool logs(LogLevel level) { return static_cast<int>(level) >= gLevel.load(); }
+
 void logf(LogLevel level, const char* fmt, ...) {
-    if (static_cast<int>(level) < gLevel.load()) return;
+    if (!logs(level)) return;
     char buf[1024];
     va_list ap;
     va_start(ap, fmt);

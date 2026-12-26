@@ -59,14 +59,14 @@ bool decodePayload(const uint8_t* data, size_t len, uint8_t format, Payload& out
         out = Payload::fromBinary(data, len);
         return true;
     }
-    std::string s(reinterpret_cast<const char*>(data), len);
+    const std::string_view s(reinterpret_cast<const char*>(data), len);
     if (format == kJson) {
         Json j;
         if (!Json::parse(s, j)) return false;
         out = Payload::fromJson(std::move(j));
         return true;
     }
-    out = Payload::fromText(std::move(s));
+    out = Payload::fromText(std::string(s));
     return true;
 }
 
